@@ -1640,6 +1640,39 @@ main#app.ptrback { transition:transform .32s cubic-bezier(.2,1,.4,1); }
   .mbadges[open] summary .mchev { transform:rotate(90deg); }
   .mbadges .badges { padding:4px 12px 14px; }
   .mewrap .me-profile-card { margin-bottom:14px; }
+  /* Keep the main action and the next dates visible on small screens. */
+  :root { --ink2:#27344F; }
+  .journey-next { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 18px; margin:0 0 16px; border-radius:20px; background:#fff; box-shadow:var(--shadow); }
+  .journey-next strong, .journey-next span { display:block; }
+  .journey-next strong { font-size:16px; }
+  .journey-next span { font-size:13px; color:var(--ink2); }
+  .journey-next .pillbtn { flex:none; }
+  .catchnote { display:block; }
+  .catchnote summary { display:flex; align-items:center; gap:9px; cursor:pointer; list-style:none; font-size:13px; }
+  .catchnote summary::-webkit-details-marker { display:none; }
+  .catchnote summary span { margin-left:auto; color:#5B4500; text-decoration:underline; text-underline-offset:3px; }
+  .catchnote p { margin:10px 0 0 28px; }
+  .event-agenda { margin:0 0 18px; }
+  .event-agenda h2 { margin:0 4px 10px; font-size:18px; }
+  .event-agenda .tklist { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; }
+  .event-agenda .tk { margin:0; }
+  .event-agenda-empty, .rank-guidance { margin:0 0 18px; padding:16px 18px; background:#fff; border-radius:20px; box-shadow:var(--shadow); }
+  .event-agenda-empty p, .rank-guidance p { margin:5px 0 0; color:var(--ink2); font-size:14px; }
+  .rank-guidance .pillbtn { margin-top:12px; }
+  :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible { outline:3px solid #005CAA !important; outline-offset:3px !important; }
+  @media (max-width:600px) {
+    .journey-next { align-items:stretch; flex-direction:column; gap:10px; }
+    .journey-next .pillbtn { justify-content:center; }
+    .quest { grid-template-columns:auto minmax(0,1fr); gap:10px; padding:14px 16px; }
+    .qhex { width:48px; height:54px; }
+    .qhex span { font-size:23px; }
+    .qfire { grid-column:1 / -1; display:flex; align-items:center; gap:7px; text-align:left; }
+    .qfire b { font-size:21px; margin:0; }
+    .qfire small { font-size:12px; }
+    .qsaver { font-size:12px; padding:7px 10px; }
+    .rank-detail small, .rank-detail em, .mk small { font-size:12px; }
+    nav.bottom .tab { font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -2437,9 +2470,18 @@ function draw() {
   });
   [].forEach.call(document.querySelectorAll('[data-checkin]'), function (b) { b.onclick = startCheckin; });
   [].forEach.call(document.querySelectorAll('[data-daily]'), function (b) { b.onclick = function () { openDaily(); }; });
+  [].forEach.call(document.querySelectorAll('[data-journey-next]'), function (b) { b.onclick = function () {
+    var key = b.getAttribute('data-journey-next');
+    var next = (S.data && S.data.member && S.data.member.game && S.data.member.game.days || []).filter(function (x) { return x.key === key; })[0];
+    if (!next) return;
+    if (next.kind === 'checkin') startCheckin();
+    else if (next.state === 'catchup') dayInfo(next);
+    else openDaily(key);
+  }; });
   [].forEach.call(document.querySelectorAll('[data-day]'), function (b) { b.onclick = function () {
     var days = S.data && S.data.member && S.data.member.game ? S.data.member.game.days || [] : [];
-    var x = days[Number(b.getAttribute('data-day'))]; if (x) dayInfo(x);
+    var key = b.getAttribute('data-day');
+    var x = days.filter(function (day) { return day.key === key; })[0]; if (x) dayInfo(x);
   }; });
   [].forEach.call(document.querySelectorAll('[data-catchup]'), function (b) { b.onclick = function () {
     var day = b.getAttribute('data-catchup'), lab = b.getAttribute('data-label'), max = b.getAttribute('data-max');
@@ -2743,6 +2785,13 @@ function journeyView(d) {
   var m = d.member, g = m && m.game;
   if (!g) return page('Journey', '', '<div class="card">' + startLogo(60) + '<p class="muted">Your journey starts with your first check-in.</p></div>');
   var L = g.level, span = L.to ? L.to - L.from : 0, inLv = span ? Math.min(span, Math.max(0, g.xp - L.from)) : 0, pct = span ? Math.min(100, Math.round(100 * inLv / span)) : 100;
+  var nextDay = (g.days || []).filter(function (x) { return x.state === 'today'; })[0] ||
+    (g.days || []).filter(function (x) { return x.state === 'catchup'; }).slice(-1)[0];
+  var nextAction = nextDay ? '<div class="journey-next"><div><strong>' +
+    esc(nextDay.state === 'catchup' ? 'Catch-up brain break' : nextDay.kind === 'checkin' ? 'Your weekly check-in' : 'Today\'s brain break') +
+    '</strong><span>' + esc(nextDay.state === 'catchup' ? 'A missed brain break is ready to play.' : nextDay.kind === 'checkin' ? 'Keep your school and streak moving.' : 'Play today and earn XP.') +
+    '</span></div><button class="pillbtn" data-journey-next="' + esc(nextDay.key) + '">' +
+    esc(nextDay.kind === 'checkin' ? 'Check in' : 'Play now') + ' ' + ico('arrow', 18) + '</button></div>' : '';
   // the quest card: level, XP to the next level, streak and the streak saver
   var quest = '<div class="quest"><div class="qlv"><div class="qhex"><span>' + L.n + '</span></div><small>LEVEL</small></div>' +
     '<div class="qmid"><b>' + esc(L.title) + '</b><div class="qbar"><i style="width:' + pct + '%"></i></div>' +
@@ -2825,12 +2874,12 @@ function journeyView(d) {
       : '<span class="dpin' + (x.state === 'missed' ? ' grey' : x.today ? ' now' : x.state === 'catchup' ? ' catch' : x.caught ? ' cu' : '') + '"><b>' + esc(x.today ? 'Today' : x.label + ' ' + x.date.replace(/^\w+\s/, '')) + '</b>' + status + '</span>';
     pins += '<div class="dt s-' + x.state + ' k-' + x.kind + (x.caught ? ' caught' : '') + (x.today ? ' istoday' : '') + '" style="left:' + p[0] + 'px;top:' + p[1] + 'px">' + pin +
       (x.today ? '<span class="dme">' + startLogo(46) + '</span>' : '') +
-      '<button class="dhit" data-day="' + i + '" aria-label="' + esc((x.today ? 'Today, ' : '') + x.label + ' ' + x.date + ': ' + gname + '. ' + DAY_SAY[x.state] + (x.state === 'done' ? ', +' + x.xp + ' XP' : '')) + '"></button></div>';
+      '<button class="dhit" data-day="' + esc(x.key) + '" aria-label="' + esc((x.today ? 'Today, ' : '') + x.label + ' ' + x.date + ': ' + gname + '. ' + DAY_SAY[x.state] + (x.state === 'done' ? ', +' + x.xp + ' XP' : '')) + '"></button></div>';
   });
   var rewards = '<div class="rewards"><span class="rbal" aria-label="' + g.xp + ' XP earned">' + ico('star', 20) + '<b>' + g.xp + '</b> XP</span>' +
-    '<button class="pillbtn sm" id="redeem">Redeem</button><button class="bblink" id="pointshelp">How points work</button></div>';
+    '<button class="pillbtn sm" id="redeem">' + (g.xp > 0 ? 'Redeem' : 'Browse rewards') + '</button><button class="bblink" id="pointshelp">How points work</button></div>';
   var catchN = (g.days || []).filter(function (x) { return x.state === 'catchup'; }).length;
-  var catchNote = catchN ? '<div class="catchnote">' + ico('refresh', 18) + '<span><b>' + catchN + ' brain break' + (catchN === 1 ? '' : 's') + ' to catch up.</b> Tap a dashed yellow day: up to 4 XP, and it does not count for your day streak. Check-in days that were missed stay closed.</span></div>' : '';
+  var catchNote = catchN ? '<details class="catchnote"><summary>' + ico('refresh', 18) + '<b>' + catchN + ' brain break' + (catchN === 1 ? '' : 's') + ' to catch up</b><span>How catch-up works</span></summary><p>Tap a dashed yellow day to play for up to 4 XP. Catch-up games do not count for your day streak. Missed check-in days stay closed.</p></details>' : '';
   var board = rewards + catchNote + '<div class="unit"><div><small>' + (g.dayStreak ? ico('flame', 13) + ' ' + g.dayStreak + '-DAY STREAK' : 'LAST TWO WEEKS') + '</small><b>' + played + ' day' + (played === 1 ? '' : 's') + ' played</b></div>' +
       '<div class="ubar"><i style="width:' + Math.round(100 * played / Math.max(1, (g.days || []).filter(function (x) { return x.state !== 'locked'; }).length)) + '%"></i></div></div>' +
     '<div class="board"><div class="dmap" style="width:' + W + 'px;height:' + H + 'px">' +
@@ -2841,8 +2890,7 @@ function journeyView(d) {
     (S.cards ? pcGrid(S.cards) : '<div class="muted" style="padding:10px 4px">Loading postcards…</div>') + '</div>' : '';
   if (g.allCards && !S.cards) setTimeout(loadCards, 30);
   else if (g.allCards) setTimeout(loadVisiblePostcards, 30);
-  setTimeout(function () { var t = document.querySelector('.dt.s-today') || document.querySelector('.dt.s-done'); if (t && S.tab === 'journey' && !S.mapSeen) { S.mapSeen = true; try { t.scrollIntoView({ block: 'center' }); } catch (e) {} } }, 60);
-  return page('Your journey', '', quest + board + cards);
+  return page('Your journey', '', nextAction + quest + board + cards);
 }
 function pcGrid(cards) {
   S.cardSources = S.cardSources || {};
@@ -2886,6 +2934,12 @@ function loadCards() {
 /* ---------- Ranks: schools this week ---------- */
 function ranksView(d) {
   var list = d.ranks || [], top = list.filter(function (s) { return s.rank && s.rank <= 3; });
+  var rankMin = Number(d.ranksMin) || 3;
+  var mine = list.filter(function (s) { return s.me && s.small; })[0];
+  var needed = mine ? Math.max(0, rankMin - Number(mine.members || 0)) : 0;
+  var guidance = mine ? '<div class="rank-guidance"><strong>' + needed + ' more eligible ' + (needed === 1 ? 'member' : 'members') + ' needed for ' + esc(mine.name) + ' to enter the rankings</strong>' +
+    '<p>Ask eligible START scholars at your school to register. Check-ins count toward your school once it has ' + rankMin + ' members.</p>' +
+    (d.member && d.member.checkin && d.member.checkin.open && !d.member.done ? '<button class="pillbtn sm" data-checkin>Check in this week</button>' : '') + '</div>' : '';
   var places = { 1: 'first', 2: 'second', 3: 'third' };
   var podium = top.map(function (s) {
     return '<div class="rank-pod ' + places[s.rank] + (s.me ? ' me' : '') + '" role="group" aria-label="' +
@@ -2896,21 +2950,21 @@ function ranksView(d) {
       '<span class="rank-pod-base" aria-hidden="true">' + s.rank + '</span></div>';
   }).join('');
   var stage = '<section class="rank-stage" aria-label="This week\'s top schools">' +
-    (podium ? '<div class="rank-podium">' + podium + '</div>' : '<div class="rank-stage-empty">The podium opens when a school has at least 3 members.</div>') + '</section>';
+    (podium ? '<div class="rank-podium">' + podium + '</div>' : '<div class="rank-stage-empty">The podium opens when a school has at least ' + rankMin + ' members.</div>') + '</section>';
   var rows = list.map(function (s) {
     var rate = Math.max(0, Math.min(100, Number(s.rate) || 0));
     return '<li class="rank-item' + (s.me ? ' me' : '') + (s.small ? ' small' : '') + (s.rank && s.rank <= 3 ? ' place-' + s.rank : '') + '">' +
       '<span class="rank-position">' + (s.rank || '—') + '</span>' +
       '<div class="rank-detail"><div class="rank-school">' + schoolBadge(s.name, 28) + '<b class="rank-school-name">' + esc(s.name) + (s.me ? '<em>Your school</em>' : '') + '</b></div>' +
-      (s.small ? '<small>Needs 3 members to enter the rankings</small>' : '<div class="rank-progress" role="meter" aria-label="' + esc(s.name) + ' check-in rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + rate + '"><i style="width:' + rate + '%"></i></div>') + '</div>' +
+      (s.small ? '<small>Needs ' + rankMin + ' members to enter the rankings</small>' : '<div class="rank-progress" role="meter" aria-label="' + esc(s.name) + ' check-in rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + rate + '"><i style="width:' + rate + '%"></i></div>') + '</div>' +
       '<strong class="rank-metrics">' + (s.small ? s.answered + '/' + s.members : s.rate + '%') + '</strong>' +
       '<span class="rank-streak" title="' + s.streak + ' week streak">' + ico('flame', 18) + s.streak + '</span>' +
       (s.stars ? '<span class="rank-stars" title="Brain-break stars this week">' + ico('star', 16) + s.stars + '</span>' : '') + '</li>';
   }).join('');
-  var more = d.ranksHidden ? '<p class="muted sm rank-board-foot">' + d.ranksHidden + ' other school' + (d.ranksHidden === 1 ? '' : 's') + ' are hidden from this view. Keep checking in to move your school up.</p>' : '';
+  var more = d.ranksHidden ? '<p class="muted sm rank-board-foot">This view shows the top three schools and your school. ' + d.ranksHidden + ' other school' + (d.ranksHidden === 1 ? ' is' : 's are') + ' hidden.</p>' : '';
   var board = '<section class="card rank-board" aria-label="School standings">' +
     (rows ? '<ol class="rank-list">' + rows + '</ol>' : '<p class="muted sm">Schools will appear here once they join the tracker.</p>') + more + '</section>';
-  return '<header class="rank-pagehead"><h1>School ranks</h1><p>Members who checked in this week</p></header>' + stage + board;
+  return '<header class="rank-pagehead"><h1>School ranks</h1><p>Members who checked in this week</p></header>' + guidance + stage + board;
 }
 
 /* ---------- Me: level, XP, badges, shortcuts ---------- */
@@ -3469,7 +3523,7 @@ function startCalDate(ev) {
   var d = raw instanceof Date ? new Date(raw) : /^\d{4}-\d{2}-\d{2}$/.test(String(raw)) ? new Date(String(raw)+'T12:00:00') : new Date(String(raw).split(' · ')[0]);
   return isNaN(d.getTime()) ? null : d;
 }
-function startCalendarView(list) {
+function startCalendarView(list, management) {
   var now = new Date(), month = START_CAL_MONTH === null ? new Date(now.getFullYear(),now.getMonth(),1) : new Date(START_CAL_MONTH);
   var year=month.getFullYear(), mo=month.getMonth(), first=(month.getDay()+6)%7;
   var last=new Date(year,mo+1,0).getDate();
@@ -3480,20 +3534,23 @@ function startCalendarView(list) {
   for(var i=0;i<first;i++)days+='<span></span>';
   for(var n=1;n<=last;n++){
     var dt=new Date(year,mo,n), key=dayKey(dt), has=choices.some(function(x){return dayKey(x.d)===key;});
-    days+='<button type="button" class="startcal-date'+(key===today?' today':'')+'" aria-pressed="'+(key===pick)+'" data-calday="'+key+'" aria-label="'+dt.toDateString()+'">'+n+(has?'<i aria-label="Event"></i>':'')+'</button>';
+    days+='<button type="button" class="startcal-date'+(key===today?' today':'')+'" aria-pressed="'+(key===pick)+'" data-calday="'+key+'" aria-label="'+(key===today?'Today, ':'')+dt.toDateString()+(has?', START event':'')+'">'+n+(has?'<i aria-hidden="true"></i>':'')+'</button>';
   }
   var eventsOn=choices.filter(function(x){return dayKey(x.d)===pick;}).map(function(x){return x.e;});
   var sel=new Date(pick+'T12:00:00');
   var label=isNaN(sel.getTime())?'Selected day':sel.toLocaleDateString('en-PH',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
-  var upcoming=(list||[]).filter(function(e){var d=startCalDate(e);return !d || dayKey(d)!==pick;});
+  var upcoming=choices.filter(function(x){return dayKey(x.d)>=today;}).sort(function(a,b){return a.d-b.d;}).map(function(x){return x.e;});
+  var agendaEvents=upcoming.slice(0,3);
+  var selectedBelow=eventsOn.filter(function(e){return agendaEvents.indexOf(e)===-1;});
+  var agenda=upcoming.length ? '<section class="event-agenda" aria-label="Next START events"><h2>Next START events</h2>' + eventCards(agendaEvents,true) + '</section>' :
+    '<div class="event-agenda-empty"><strong>No upcoming START events</strong><p>Check the calendar for earlier events or come back for new dates.</p></div>';
   var calendars=calButtons();
-  return '<div class="card startcal"><div class="startcal-head"><h2>'+month.toLocaleDateString('en-PH',{month:'long',year:'numeric'})+'</h2><div class="startcal-controls"><button type="button" data-calnav="-1" aria-label="Previous month">‹</button><button type="button" data-calnav="today">Today</button><button type="button" data-calnav="1" aria-label="Next month">›</button></div></div><div class="startcal-grid">'+days+'</div><div class="startcal-selection">'+esc(label)+'</div>'+(eventsOn.length?eventCards(eventsOn,true):'<p class="muted sm">No START events scheduled for this day.</p>')+'</div>' +
-    (upcoming.length ? '<div class="sech">' + (eventsOn.length ? 'Other upcoming START events' : 'Upcoming START events') + '</div>' + eventCards(upcoming,true) : '') +
+  return agenda + (management || '') + '<div class="card startcal"><div class="startcal-head"><h2>'+month.toLocaleDateString('en-PH',{month:'long',year:'numeric'})+'</h2><div class="startcal-controls"><button type="button" data-calnav="-1" aria-label="Previous month">‹</button><button type="button" data-calnav="today">Today</button><button type="button" data-calnav="1" aria-label="Next month">›</button></div></div><div class="startcal-grid">'+days+'</div><div class="startcal-selection">'+esc(label)+'</div>'+(selectedBelow.length?eventCards(selectedBelow,true):eventsOn.length?'<p class="muted sm">Events for this day are listed above.</p>':'<p class="muted sm">No START events scheduled for this day.</p>')+'</div>' +
     (calendars ? card('Google Calendar', calendars) : '');
 }
 function eventsView(d) {
   var list = Array.isArray(d.calendarEvents) ? d.calendarEvents : (d.admin ? d.admin.events : d.lead && d.lead.length ? d.lead[0].events : d.member ? d.member.events : []);
-  return page('Calendar','START events and schedules', (d.admin ? rrEventManagementCard(d.admin) : '') + startCalendarView(list));
+  return page('Calendar','START events and schedules', startCalendarView(list, d.admin ? rrEventManagementCard(d.admin) : ''));
 }
 /* ---------- Campus Lead ---------- */
 function leadView(d) {

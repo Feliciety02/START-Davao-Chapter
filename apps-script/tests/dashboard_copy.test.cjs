@@ -29,19 +29,25 @@ vm.runInContext(slice('function checkRegistration(fallback)', 'function begin(pu
   assert.match(element('pending-note').textContent, /reviewing your request/);
 
   // A selected calendar event appears once, even when it is also upcoming.
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const nextDay = new Date(tomorrow);
+  nextDay.setDate(nextDay.getDate() + 1);
+  const key = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
   const calendar = vm.createContext({
-    Date, START_CAL_MONTH: new Date(2026, 9, 1).getTime(), START_CAL_DAY: '2026-10-25',
+    Date, START_CAL_MONTH: new Date(tomorrow.getFullYear(), tomorrow.getMonth(), 1).getTime(), START_CAL_DAY: key(tomorrow),
     esc: String, eventCards: list => list.map(e => '[' + e.title + ']').join(''),
     calButtons: () => '', card: () => ''
   });
   vm.runInContext(slice('function startCalDate(ev)', 'function eventsView(d)'), calendar);
   const view = calendar.startCalendarView([
-    { title: 'Selected event', date: '2026-10-25' },
-    { title: 'Later event', date: '2026-10-26' }
+    { title: 'Selected event', date: key(tomorrow) },
+    { title: 'Later event', date: key(nextDay) }
   ]);
   assert.equal(view.match(/\[Selected event\]/g).length, 1);
   assert.equal(view.match(/\[Later event\]/g).length, 1);
-  assert.match(view, /Other upcoming START events/);
+  assert.match(view, /Next START events/);
+  assert.match(view, /aria-label="[^"]+, START event"/);
   const empty = calendar.startCalendarView([]);
   assert.match(empty, /No START events scheduled for this day/);
   assert.doesNotMatch(empty, /No upcoming events available/);

@@ -1340,7 +1340,7 @@ function webBuild_(ss, who) {
     try { out.logoV = schoolLogoVersion_(ss); } catch (e) { out.logoV = ''; }
     try {
       const r = webRanksFor_(webLeaderboard_(ss, (who.member ? [who.member.school] : []).concat(who.leads)), who.admin);
-      out.ranks = r.ranks; out.ranksHidden = r.hidden;
+      out.ranks = r.ranks; out.ranksHidden = r.hidden; out.ranksMin = r.rankMin;
     } catch (e) { Logger.log('Leaderboard: ' + e.message); }
     return out;
 }
@@ -3073,9 +3073,9 @@ function webLeaderboard_(ss, mySchools) {
 
 // What one person sees: the RR sees every school; everyone else the top 3 and their own school(s) (no one is shamed at the bottom)
 function webRanksFor_(list, admin) {
-  if (admin) return { ranks: list, hidden: 0 };
+  if (admin) return { ranks: list, hidden: 0, rankMin: GAME.rankMin };
   const keep = list.filter(s => (s.rank && s.rank <= 3) || s.me);
-  return { ranks: keep, hidden: list.length - keep.length };
+  return { ranks: keep, hidden: list.length - keep.length, rankMin: GAME.rankMin };
 }
 
 // Keep the postcard list tiny. A visible, unlocked card asks for its picture separately.
