@@ -778,6 +778,7 @@ function doGet(e) {
   const app = webOrigin_(e && e.parameter && e.parameter.app);
   const inApp = !!app && webAppOrigins_().indexOf(app) !== -1;
   boot.appOrigin = inApp ? app : '';
+  boot.version = CODE_VERSION;
   // Keep Web_App.html valid JavaScript in local editors. Escape '<' so a setting cannot close the script tag.
   const raw = HtmlService.createTemplateFromFile('Web_App').getRawContent();
   const marker = '"__START_BOOT__"';

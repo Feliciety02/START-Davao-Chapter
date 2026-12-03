@@ -1792,7 +1792,7 @@ function showSignIn(note) {
         '<div class="err" id="err" role="alert"><span>ⓘ</span><span id="errt"></span></div>' +
         '<div class="actions"><button class="linkish" id="alt"></button><button class="next" id="next">Next</button></div>' +
       '</div></div>' +
-      '<div class="authfoot"><span></span><span>START will never ask for your password or code</span></div>');
+      '<div class="authfoot"><span>Version ' + esc(START_BOOT.version || '') + '</span><span>START will never ask for your password or code</span></div>');
   $('em').value = keep('start_email') || '';
   $('next').onclick = next;
   [].forEach.call(document.querySelectorAll('.auth .field input, .auth .field select'), function (control) {
