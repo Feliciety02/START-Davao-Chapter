@@ -6,6 +6,8 @@ These files are local copies of the pasted Apps Script project. The `.gs` and `.
 
 Editing these files does not update the live Google Apps Script project. Changes must be copied into its editor or synced through a configured deployment workflow.
 
+For staged syncing, versioned deployment, and live verification, see [RELEASE.md](RELEASE.md).
+
 **Set up / fix the tracker** builds missing data tabs on a new tracker. In database mode it writes plain headers, formulas, and validations without repainting or resizing spreadsheet tabs. Later clicks check school formulas, data schema, roles, triggers, and database protections; they skip visual refreshes and daily jobs. **Setup tools → Full rebuild** reruns the data setup when needed.
 
 ## Rewards (2026-10-25)

@@ -116,4 +116,6 @@ The [Apps Script guide](apps-script/README.md) covers tracker setup, schema chan
 - **Icons:** run `powershell -NoProfile -ExecutionPolicy Bypass -File ./icons/build-icons.ps1`, then publish the generated files in `icons/` and the manifest.
 - **Local checks:** run `node --test apps-script/tests/*.test.cjs` from the repository root.
 
+For a repeatable Apps Script sync and version check, follow [the release guide](apps-script/RELEASE.md). It stages a fresh copy of the live project, keeps its complete `07_Look.gs` and manifest, and overlays the repository source before syncing.
+
 Local tests cannot verify live Google Sheets permissions, email delivery, or Apps Script response time. After a deployment, test registration, sign-in, one check-in, and the installed app on real Android and iPhone devices.
