@@ -3093,6 +3093,17 @@ function openDaily(day) {
   if (S.viewAs && !testing()) { banner('Preview only: brain breaks are not played for ' + S.viewAs.label.split(' · ')[0] + '.'); return; }
   if (testing() && !S.viewAs.member) { banner('This school has no active members to test with yet.'); return; }
   var t = (S.data.member && S.data.member.game && S.data.member.game.days || []).filter(function (x) { return day ? x.key === day : x.today; })[0];
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.openDaily) {
+    try {
+      var icons = {}; Object.keys(MEMI).forEach(function (id) { icons[id] = memIcon(id, 56); });
+      window.START_REACT_RENDERER.openDaily({ token: S.token, day: day, dayLabel: t ? t.label + ', ' + t.date : 'Today',
+        practiceAs: testing() ? S.viewAs.member : '', logoHtml: startLogo(52), memoryIcons: icons },
+        function () { S.later = true; S.tab = 'journey'; draw(); if (!testing()) load(true); },
+        banner, startCheckin,
+        function (member) { if (member && !testing()) { S.data.member = member; snapSave(S.data); } }, signOut);
+      return;
+    } catch (e) { console.error('START React daily game failed; using the HTML flow.', e); }
+  }
   dcall('webDailyStart', day ? { day: day } : undefined).then(function (r) {
     if (r && r.signedOut) { signOut(); return; }
     if (r && r.checkin) { startCheckin(); return; }
@@ -3822,6 +3833,10 @@ function recapCard(m) {
     '<div class="rbar"><i style="width:' + pct + '%"></i></div><small>' + (L.to ? Math.max(0, L.to - g.xp) + ' XP to ' + esc(L.next) : 'Top level reached!') + '</small></div>';
 }
 function showPointsHelp() {
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.openPoints) {
+    try { window.START_REACT_RENDERER.openPoints(startLogo(60)); return; }
+    catch (e) { console.error('START React points dialog failed; using the HTML view.', e); }
+  }
   var box = document.createElement('div'); box.className = 'overlay';
   box.innerHTML = '<div class="sure pointshelp">' + startLogo(60) + '<h2>How points work</h2>' +
     '<ul class="phl"><li><b>Weekly check-in</b><span>50 XP, +10 for each START event you joined. The biggest reward of the week.</span></li>' +

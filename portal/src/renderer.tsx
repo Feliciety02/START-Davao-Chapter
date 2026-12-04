@@ -19,6 +19,8 @@ import { JourneyPage, type JourneyData } from './JourneyPage';
 import { PasswordDialog } from './PasswordDialog';
 import { AuthPage, type AuthData } from './AuthPage';
 import { CheckinDialog, type CheckinOptions } from './CheckinDialog';
+import { DailyDialog, type DailyOptions } from './DailyDialog';
+import { PointsDialog } from './PointsDialog';
 
 export interface Destination {
   id: string;
@@ -51,6 +53,9 @@ type Renderer = {
   openCheckin(options: CheckinOptions, onClose: () => void, onSuccess: (member?: Record<string, unknown>, already?: boolean) => void,
     onOffline: (answers: Record<string, unknown>) => boolean, onSignedOut: () => void, onPracticeDone: () => void): void;
   closeCheckin(): void;
+  openDaily(options: DailyOptions, onClose: () => void, onNotice: (message: string, tone?: 'warn' | 'ok') => void,
+    onCheckin: () => void, onSaved: (member?: Record<string, unknown>) => void, onSignedOut: () => void): void;
+  openPoints(logoHtml: string): void;
 };
 
 declare global {
@@ -74,6 +79,10 @@ let passwordRoot: Root | null = null;
 let passwordHost: HTMLElement | null = null;
 let checkinRoot: Root | null = null;
 let checkinHost: HTMLElement | null = null;
+let dailyRoot: Root | null = null;
+let dailyHost: HTMLElement | null = null;
+let pointsRoot: Root | null = null;
+let pointsHost: HTMLElement | null = null;
 
 function closeRewards() {
   rewardRoot?.unmount();
@@ -98,6 +107,18 @@ function closeCheckin() {
   checkinHost?.remove();
   checkinRoot = null;
   checkinHost = null;
+}
+function closeDaily() {
+  dailyRoot?.unmount();
+  dailyHost?.remove();
+  dailyRoot = null;
+  dailyHost = null;
+}
+function closePoints() {
+  pointsRoot?.unmount();
+  pointsHost?.remove();
+  pointsRoot = null;
+  pointsHost = null;
 }
 
 function PortalPage({ markup }: { markup: string }) {
@@ -194,6 +215,7 @@ window.START_REACT_RENDERER = {
     closeRewards();
     closeEventEditor();
     closePassword();
+    closePoints();
     flushSync(() => {
       sideRoot.render(null);
       bottomRoot.render(null);
@@ -211,6 +233,25 @@ window.START_REACT_RENDERER = {
       onPracticeDone={onPracticeDone} />);
   },
   closeCheckin() { queueMicrotask(closeCheckin); },
+  openDaily(options, onClose, onNotice, onCheckin, onSaved, onSignedOut) {
+    if (dailyRoot) return;
+    dailyHost = document.createElement('div');
+    document.body.appendChild(dailyHost);
+    dailyRoot = createRoot(dailyHost);
+    dailyRoot.render(<DailyDialog options={options}
+      onClose={() => queueMicrotask(() => { closeDaily(); onClose(); })}
+      onNotice={onNotice}
+      onCheckin={() => queueMicrotask(() => { closeDaily(); onCheckin(); })}
+      onSaved={onSaved}
+      onSignedOut={() => queueMicrotask(() => { closeDaily(); onSignedOut(); })} />);
+  },
+  openPoints(logoHtml) {
+    if (pointsRoot) return;
+    pointsHost = document.createElement('div');
+    document.body.appendChild(pointsHost);
+    pointsRoot = createRoot(pointsHost);
+    pointsRoot.render(<PointsDialog logoHtml={logoHtml} onClose={() => queueMicrotask(closePoints)} />);
+  },
   openRewards(token, onNotice) {
     if (rewardRoot) return;
     rewardHost = document.createElement('div');
