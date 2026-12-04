@@ -56,6 +56,10 @@ try {
       }, { mode });
       await page.goto(pathToFileURL(files[fileIndex]).href);
       await page.locator('#lesson').waitFor();
+      if (!fileIndex) {
+        await page.waitForFunction(() => document.activeElement?.id === 'ckx');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Check-in fits the phone viewport');
+      }
       if (mode === 'practice') {
         await page.locator('#ckx').click();
         await page.evaluate(() => { S.viewAs = { member: '__test__', memberName: 'Mina', role: 'member' }; S.later = false; startCheckin(); });
@@ -176,7 +180,14 @@ try {
     if (scenario === 'catchup') await page.evaluate(() => openDaily(S.data.member.game.days[0].key));
     else await page.locator('#app .dailycard').getByRole('button', { name: 'Play' }).click();
     await page.locator('#lesson[aria-label="Daily brain break"]').waitFor();
+    await page.locator('#ckx:not([disabled])').waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'ckx');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Daily game fits the phone viewport');
     if (scenario === 'skip') {
+      await page.keyboard.press('Escape');
+      await page.getByRole('alertdialog', { name: 'Leave this brain break?' }).waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('alertdialog', { name: 'Leave this brain break?' }).waitFor({ state: 'detached' });
       await page.locator('#ckgo').click();
       await page.getByRole('alertdialog', { name: 'Leave this brain break?' }).getByRole('button', { name: 'Leave' }).click();
       await page.locator('#lesson').waitFor({ state: 'detached' });
@@ -230,7 +241,7 @@ try {
     if (scenario === 'scramble') {
       await page.locator('#app').getByRole('button', { name: 'How points work' }).click();
       await page.getByRole('dialog', { name: 'How points work' }).getByText('Weekly check-in').waitFor();
-      await page.getByRole('dialog', { name: 'How points work' }).getByRole('button', { name: 'Got it' }).click();
+      await page.keyboard.press('Escape');
       await page.getByRole('dialog', { name: 'How points work' }).waitFor({ state: 'detached' });
     }
     assert.deepEqual(errors, [], `${scenario} daily browser errors`);

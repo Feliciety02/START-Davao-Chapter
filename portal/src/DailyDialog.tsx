@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke, type ServerResult } from './api';
+import { useModalFocus } from './useModalFocus';
 
 type Kind = 'scramble' | 'odd' | 'pattern' | 'memory';
 type Prompt = { title: string; choices: string[] };
@@ -56,6 +57,8 @@ export function DailyDialog({ options, onClose, onNotice, onCheckin, onSaved, on
   const [error, setError] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, () => { if (confirmLeave) setConfirmLeave(false); else leave(); });
   const lock = useRef(false);
   const finishLock = useRef(false);
   const skipRequested = useRef(false);
@@ -96,6 +99,8 @@ export function DailyDialog({ options, onClose, onNotice, onCheckin, onSaved, on
     const timer = setTimeout(() => { setCards(current => shuffle(current)); setOpenCards([]); setPhase('play'); }, Math.max(1000, Number(game.preview || 5) * 1000));
     return () => clearTimeout(timer);
   }, [phase, game]);
+
+  useEffect(() => { if (game && !dialogRef.current?.contains(document.activeElement)) dialogRef.current?.querySelector<HTMLElement>('#ckx')?.focus(); }, [game]);
 
   useEffect(() => {
     if (phase !== 'play' || !game) return;
@@ -205,7 +210,7 @@ export function DailyDialog({ options, onClose, onNotice, onCheckin, onSaved, on
   }
 
   function leave() {
-    if (!game) return;
+    if (!game || pending || saving) return;
     if (saved) { onClose(); return; }
     if (done) { void finish(false); return; }
     setConfirmLeave(true);
@@ -215,8 +220,9 @@ export function DailyDialog({ options, onClose, onNotice, onCheckin, onSaved, on
   }
   const done = phase === 'result';
   const total = game?.kind === 'scramble' ? 1 : game?.kind === 'memory' ? Number(game.pairs || 0) : game?.rounds?.length || 0;
-  return <div className="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Daily brain break">
-    <div className="lcard"><div className="lt"><button className="x" id="ckx" type="button" title="Leave" aria-label="Leave" onClick={leave}>×</button>
+  useEffect(() => { if (confirmLeave) dialogRef.current?.querySelector<HTMLElement>('[role="alertdialog"] button')?.focus(); }, [confirmLeave]);
+  return <div ref={dialogRef} className="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Daily brain break">
+    <div className="lcard"><div className="lt"><button className="x" id="ckx" type="button" title="Leave" aria-label="Leave" disabled={!game || pending || saving} onClick={leave}>×</button>
       <div className="prog"><i style={{ width: done ? '100%' : '0%' }}><span className="ride" dangerouslySetInnerHTML={{ __html: options.logoHtml }} /></i></div></div>
       <div id="ckh"><div className="kicker">{game?.catchup ? 'Catch-up · ' : 'Today’s brain break · '}{options.dayLabel}</div>
         <h2>{game ? titles[game.kind] : 'Opening brain break…'}</h2></div>

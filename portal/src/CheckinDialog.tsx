@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { invoke } from './api';
+import { useModalFocus } from './useModalFocus';
 
 export interface CheckinQuestion {
   k: string;
@@ -50,6 +51,8 @@ export function CheckinDialog({ options, onClose, onSuccess, onOffline, onSigned
   const [message, setMessage] = useState('');
   const [offline, setOffline] = useState(false);
   const [result, setResult] = useState<MemberResult | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, () => { if (!working) onClose(); });
   const questions = options.spec.q || [];
   const count = questions.length + 1;
   const question = questions[index] || null;
@@ -101,8 +104,8 @@ export function CheckinDialog({ options, onClose, onSuccess, onOffline, onSigned
     : question?.k === 'learning' ? 'DataCamp meter' : question?.k === 'help' ? 'Need a hand?' : question ? 'Pick one' : 'Last step';
   const reaction = selection ? question?.type === 'many' ? Array.isArray(selection) && selection.includes(question.none || '') ? 'No worries. See you at the next one!'
     : 'Nice! Your events are recorded.' : 'Got it!' : question?.type === 'text' ? 'Anything on your mind? This one is optional.' : 'Take your time.';
-  return <div className="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Weekly check-in">
-    <div className="lcard"><div className="lt"><button className="x" id="ckx" type="button" title="Later" aria-label="Close" onClick={onClose}>×</button>
+  return <div ref={dialogRef} className="lesson" id="lesson" role="dialog" aria-modal="true" aria-label="Weekly check-in">
+    <div className="lcard"><div className="lt"><button className="x" id="ckx" type="button" title="Later" aria-label="Close" disabled={working} onClick={onClose}>×</button>
       <div className="prog"><i style={{ width: `${result ? 100 : Math.round(100 * index / count)}%` }}><span className="ride" dangerouslySetInnerHTML={{ __html: options.logoHtml }} /></i></div></div>
       {result ? <><div id="ckh" /><div className="lq" id="ckq"><div className="win">{urgent ? <><h2>We're on it</h2>
         <p>Your Campus Lead and Regional Representative have been notified.</p></> : <><div className="bignum flamey">🔥 {result.streak || 1}</div>
