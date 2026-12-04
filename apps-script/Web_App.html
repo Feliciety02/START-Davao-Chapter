@@ -1798,6 +1798,15 @@ function showSignIn(note) {
     catch (e) { console.error('START React navigation cleanup failed.', e); window.START_REACT_RENDERER = null; $('nav').innerHTML = ''; $('nav2').innerHTML = ''; }
   } else { $('nav').innerHTML = ''; $('nav2').innerHTML = ''; }
   document.body.classList.add('out');
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderAuth) {
+    try {
+      window.START_REACT_RENDERER.renderAuth({
+        region:REGION, version:String(START_BOOT.version || ''), brandHtml:brand(36), postcardHtml:postcard('wide'),
+        logoHtml:startLogo(84), initialEmail:keep('start_email') || '', notice:String(note || '')
+      }, signedIn, function(email) { S.email = email; keep('start_email', email); });
+      return;
+    } catch (e) { console.error('START React sign-in failed; using the HTML view.', e); window.START_REACT_RENDERER = null; }
+  }
   var field = function (id, label, type, extra) {
     return '<div class="field" id="f-' + id + '"><input id="' + id + '" type="' + type + '" aria-describedby="' + id + '-error" ' + (extra || '') + '><label for="' + id + '">' + label + '</label><span class="field-error" id="' + id + '-error" aria-live="polite"></span></div>';
   };

@@ -285,6 +285,76 @@ try {
     await context.close();
     console.log(`React browser smoke passed at ${viewport.width}px`);
   }
+  for (const scenario of ['reset', 'join', 'setup', 'join-ambiguous']) {
+    const authContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const authPage = await authContext.newPage();
+    const authErrors = [];
+    authPage.on('pageerror', error => authErrors.push(error.message));
+    await authPage.addInitScript(scenario => {
+      window.__calls = [];
+      const runner = (success, failure) => new Proxy({}, { get(_target, name) {
+        if (name === 'withSuccessHandler') return handler => runner(handler, failure);
+        if (name === 'withFailureHandler') return handler => runner(success, handler);
+        return (...args) => {
+          window.__calls.push({ name, args });
+          const result = name === 'webStart' ? args[1] === 'reset' ? { ok: true, mode: 'code', purpose: 'reset', retryAfter: 1 }
+            : args[1] === 'setup' ? { ok: true, mode: 'code', purpose: 'new', retryAfter: 1 }
+              : { ok: true, mode: scenario.startsWith('join') ? 'join' : scenario === 'setup' ? 'setup' : 'password' }
+            : name === 'webJoinSchools' ? { ok: true, schools: ['School A'], programs: ['BS Biology'], years: ['1st Year'],
+              awarded: ['2026'], kinds: ['RA 7687'], places: { 'Davao del Sur': ['Davao City'] } }
+              : name === 'webJoinRequest' ? { ok: true, pending: true }
+                : name === 'webJoinStatus' ? { ok: true, state: 'pending' }
+                  : name === 'webCheckCode' ? { ok: true, ticket: 'reset-ticket', purpose: scenario === 'reset' ? 'reset' : 'new' }
+                    : name === 'webSetPassword' ? { ok: true, token: 'reset-token' } : { ok: true };
+          if (scenario === 'join-ambiguous' && name === 'webJoinRequest') setTimeout(() => failure(new Error('network')), 0);
+          else setTimeout(() => success(result), 0);
+        };
+      } });
+      window.google = { script: { run: runner() } };
+    }, scenario);
+    await authPage.goto(pathToFileURL(temporary).href);
+    await authPage.locator('#em').fill(`${scenario}@example.com`);
+    await authPage.locator('#next').click();
+    if (!scenario.startsWith('join')) {
+      if (scenario === 'reset') { await authPage.locator('#pw').waitFor();
+        await authPage.getByRole('button', { name: 'Set up or reset password' }).click(); }
+      else { await authPage.getByRole('heading', { name: 'Welcome to START!' }).waitFor(); await authPage.locator('#next').click(); }
+      await authPage.locator('#cd').waitFor();
+      await authPage.locator('#cd').fill('123456');
+      await authPage.locator('#next').click();
+      await authPage.locator('#np').waitFor();
+      await authPage.locator('#np').fill('longer-password-123');
+      await authPage.locator('#np2').fill('longer-password-123');
+      await authPage.locator('#next').click();
+      await authPage.getByRole('heading', { name: 'You’re all set!' }).waitFor();
+      assert.ok(await authPage.evaluate(() => window.__calls.some(call => call.name === 'webSetPassword'
+        && call.args[0] === 'reset-ticket' && call.args[1] === 'longer-password-123')));
+    } else {
+      await authPage.locator('#jln').waitFor();
+      await authPage.locator('#jln').fill('Santos');
+      await authPage.locator('#jfn').fill('Ana');
+      await authPage.locator('#jmi').fill('M');
+      await authPage.locator('#next').click();
+      await authPage.locator('#js').selectOption('School A');
+      await authPage.locator('#jp').selectOption('BS Biology');
+      await authPage.locator('#jy').selectOption('1st Year');
+      await authPage.locator('#next').click();
+      await authPage.locator('#jya').selectOption('2026');
+      await authPage.locator('#jc').selectOption('RA 7687');
+      await authPage.locator('#jprov').selectOption('Davao del Sur');
+      await authPage.locator('#jcity').selectOption('Davao City');
+      await authPage.locator('#next').click();
+      await authPage.getByRole('heading', { name: 'Registration pending' }).waitFor();
+      const request = await authPage.evaluate(() => window.__calls.find(call => call.name === 'webJoinRequest'));
+      assert.equal(request.args[1], 'Santos, Ana M.');
+      assert.equal(request.args[4].city, 'Davao City');
+      if (scenario === 'join-ambiguous') assert.ok(await authPage.evaluate(() => window.__calls.some(call => call.name === 'webJoinStatus')),
+        'Registration status was not checked after an ambiguous response');
+    }
+    assert.deepEqual(authErrors, [], `${scenario} auth browser errors`);
+    await authContext.close();
+    console.log(`React ${scenario} auth smoke passed`);
+  }
   const rankContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const rankPage = await rankContext.newPage();
   const rankErrors = [];

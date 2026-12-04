@@ -17,6 +17,7 @@ import { ScholarsPage, type ScholarsData } from './ScholarsPage';
 import { LeadPage, type LeadData } from './LeadPage';
 import { JourneyPage, type JourneyData } from './JourneyPage';
 import { PasswordDialog } from './PasswordDialog';
+import { AuthPage, type AuthData } from './AuthPage';
 
 export interface Destination {
   id: string;
@@ -45,6 +46,7 @@ type Renderer = {
   openRewards(token: string, onNotice: (message: string, tone: 'ok' | 'warn') => void): void;
   openEventEditor(options: EventEditorOptions, onSaved: (message: string) => void): void;
   openPassword(token: string, onToken: (token: string) => void, onSignedOut: () => void): void;
+  renderAuth(data: AuthData, onAuthenticated: (token: string) => void, onRememberEmail: (email: string) => void): void;
 };
 
 declare global {
@@ -111,6 +113,10 @@ function Navigation({ items, active, navigate }: {
 }
 
 window.START_REACT_RENDERER = {
+  renderAuth(data, onAuthenticated, onRememberEmail) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<AuthPage data={data} onAuthenticated={onAuthenticated} onRememberEmail={onRememberEmail} />));
+  },
   render(markup) {
     // Existing event wiring expects the new page to be in the DOM before it runs.
     // Remount each legacy page: the old app() always replaced innerHTML, even for identical markup.
