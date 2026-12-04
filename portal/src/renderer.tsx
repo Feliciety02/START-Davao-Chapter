@@ -11,6 +11,7 @@ import { DiagnosticsPage, type DiagnosticsData } from './DiagnosticsPage';
 import { SettingsPage, type SettingsData } from './SettingsPage';
 import { OutreachPage, type OutreachData } from './OutreachPage';
 import { HomePage, type HomePageData } from './HomePage';
+import { SchoolsPage, type SchoolsData } from './SchoolsPage';
 
 export interface Destination {
   id: string;
@@ -28,6 +29,7 @@ type Renderer = {
   renderSettings(data: SettingsData, onSaved: (message: string) => void, onCheckIn: () => void): void;
   renderOutreach(data: OutreachData, onSaved: (message: string) => void, onCheckIn: () => void): void;
   renderHome(data: HomePageData, onCheckIn: () => void, onSendPending: () => void, onDaily: () => void, onNavigate: (id: string) => void): void;
+  renderSchools(data: SchoolsData, onSaved: (message: string) => void, onCheckIn: () => void): void;
   renderNavigation(items: Destination[], active: string, bottomIds: string[], navigate: (id: string) => void): void;
   clearNavigation(): void;
   openRewards(token: string, onNotice: (message: string, tone: 'ok' | 'warn') => void): void;
@@ -123,6 +125,10 @@ window.START_REACT_RENDERER = {
   renderHome(data, onCheckIn, onSendPending, onDaily, onNavigate) {
     host.dataset.renderer = 'react';
     flushSync(() => root.render(<HomePage data={data} onCheckIn={onCheckIn} onSendPending={onSendPending} onDaily={onDaily} onNavigate={onNavigate} />));
+  },
+  renderSchools(data, onSaved, onCheckIn) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<SchoolsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
   },
   renderNavigation(items, active, bottomIds, navigate) {
     const bottom = bottomIds.map(id => items.find(item => item.id === id)).filter((item): item is Destination => !!item);

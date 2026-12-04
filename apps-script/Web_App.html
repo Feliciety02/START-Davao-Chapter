@@ -2479,6 +2479,18 @@ function renderHomeReact(d) {
   });
   ready(); if (role) roleChipWire();
 }
+function renderSchoolsReact(d) {
+  var a = d.admin, role = S.token && S.data ? roleChip() : '';
+  window.START_REACT_RENDERER.renderSchools({
+    token:S.token, records:(a.schoolRecords || []).map(function (s) { var summary = (a.schools || []).filter(function (x) { return x.name === s.name; })[0] || {};
+      return { row:Number(s.row) || 0, name:String(s.name || ''), province:String(s.province || ''), lead:String(s.lead || ''),
+        inactive:!!s.inactive, info:s.info || [], badgeHtml:schoolBadge(s.name, 28),
+        answered:Number(summary.answered) || 0, members:Number(summary.members) || 0 }; }),
+    infoHeaders:a.schoolInfoHeaders || [], roleChipHtml:role,
+    lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs), plusIconHtml:ico('plus', 16)
+  }, function (message) { refreshAdminPage('schools', message); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   // Use the same destinations in the phone dock, ordered for each role.
@@ -2534,6 +2546,9 @@ function draw() {
     } else if (S.tab === 'home' && d.member && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderHome) {
       try { renderHomeReact(d); }
       catch (e) { console.error('START React home failed; using the HTML view.', e); app(memberView(d)); }
+    } else if (S.tab === 'schools' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderSchools) {
+      try { renderSchoolsReact(d); }
+      catch (e) { console.error('START React schools failed; using the HTML view.', e); app(rrSchoolsView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {

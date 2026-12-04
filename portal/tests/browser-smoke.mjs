@@ -43,6 +43,9 @@ try {
         webLoad: data,
         webAdminPage: args[1] === 'diagnostics' ? { ok: true, diagnostics: [['⚠', 'Calendar sync', 'Check the event calendar.']] }
           : args[1] === 'outreach' ? { ok: true, outreach: [], outreachChannels: ['Email'], outreachOutcomes: ['Reached'] }
+          : args[1] === 'schools' ? { ok: true, schoolInfoHeaders: ['Website'], schoolRecords: [
+            { row: 2, name: 'School A', province: 'Davao del Sur', lead: 'Campus Lead', inactive: false, info: ['https://example.org'] }
+          ] }
           : args[1] === 'settings' ? { ok: true, settings: [
             { key: 'portalNote', label: 'Portal note', help: 'Shown to scholars', value: 'Welcome', type: 'text', options: [], readonly: false },
             { key: 'remDay', label: 'Reminder day', help: 'Follows the deadline', value: 'Tuesday', type: 'text', options: [], readonly: true }
@@ -106,6 +109,28 @@ try {
     await page.locator('[aria-label="Confirm event removal"]').getByRole('button', { name: 'Remove event' }).click();
     await page.locator('#ev-form').waitFor({ state: 'detached' });
     assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'event-delete')));
+    const schoolsTab = viewport.width < 600 ? '#nav2 [data-t="schools"]' : '#nav [data-t="schools"]';
+    await page.locator(schoolsTab).click();
+    await page.locator('#app .tablebox').getByText('School A').waitFor();
+    await page.locator('#app').getByRole('button', { name: 'Add school' }).click();
+    await page.locator('#sc-form').waitFor();
+    await page.locator('#sc-save').click();
+    assert.match(await page.locator('#sc-error').innerText(), /short school name/);
+    await page.locator('#sc-name').fill('School B');
+    await page.locator('#sc-province').fill('Davao City');
+    await page.locator('#sc-save').click();
+    await page.locator('#sc-form').waitFor({ state: 'detached' });
+    assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'school-save' && call.args[2].name === 'School B')));
+    await page.locator('#app .tablebox').getByRole('button', { name: 'Edit' }).click();
+    await page.locator('#sc-name').fill('School A renamed');
+    await page.locator('#sc-save').click();
+    await page.locator('[aria-label="Confirm school rename"]').waitFor();
+    await page.locator('[aria-label="Confirm school rename"]').getByRole('button', { name: 'Save and rename' }).click();
+    await page.locator('#sc-form').waitFor({ state: 'detached' });
+    assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'school-save' && call.args[2].original === 'School A')));
+    await page.locator('#app').getByRole('button', { name: 'Load region list' }).click();
+    await page.getByRole('dialog', { name: 'Load region schools?' }).getByRole('button', { name: 'Load schools' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'school-import'));
     if (viewport.width < 600) {
       await page.locator('#nav2 [data-t="me"]').click();
       await page.locator('#app [data-me-action="go:outreach"]').click();
