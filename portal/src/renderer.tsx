@@ -7,6 +7,8 @@ import { RewardsDialog } from './RewardsDialog';
 import { CalendarPage, type CalendarData } from './CalendarPage';
 import { EventEditor, type EventEditorOptions } from './EventEditor';
 import { MePage, type MePageData } from './MePage';
+import { DiagnosticsPage, type DiagnosticsData } from './DiagnosticsPage';
+import { SettingsPage, type SettingsData } from './SettingsPage';
 
 export interface Destination {
   id: string;
@@ -20,6 +22,8 @@ type Renderer = {
   renderRanks(data: RanksPageData, onCheckIn: () => void): void;
   renderCalendar(data: CalendarData, onSelectionChange: (month: number | null, day: string | null) => void, onEditEvent: (row: number) => void, onCheckIn: () => void): void;
   renderMe(data: MePageData, onAction: (id: string) => void): void;
+  renderDiagnostics(data: DiagnosticsData, onRefresh: () => void, onCheckIn: () => void): void;
+  renderSettings(data: SettingsData, onSaved: (message: string) => void, onCheckIn: () => void): void;
   renderNavigation(items: Destination[], active: string, bottomIds: string[], navigate: (id: string) => void): void;
   clearNavigation(): void;
   openRewards(token: string, onNotice: (message: string, tone: 'ok' | 'warn') => void): void;
@@ -99,6 +103,14 @@ window.START_REACT_RENDERER = {
   renderMe(data, onAction) {
     host.dataset.renderer = 'react';
     flushSync(() => root.render(<MePage data={data} onAction={onAction} />));
+  },
+  renderDiagnostics(data, onRefresh, onCheckIn) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<DiagnosticsPage data={data} onRefresh={onRefresh} onCheckIn={onCheckIn} />));
+  },
+  renderSettings(data, onSaved, onCheckIn) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<SettingsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
   },
   renderNavigation(items, active, bottomIds, navigate) {
     const bottom = bottomIds.map(id => items.find(item => item.id === id)).filter((item): item is Destination => !!item);

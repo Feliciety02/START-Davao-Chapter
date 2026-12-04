@@ -36,11 +36,16 @@ try {
       };
       window.__calls = [];
       const today = new Date().toISOString().slice(0, 10);
-      const response = name => ({
+      const response = (name, args) => ({
         webStart: { ok: true, mode: 'password' },
         webPasswordSignIn: { ok: true, token: 'smoke-token' },
         webLoad: data,
-        webAdminPage: { ok: true, eventRecords: [{ row: 2, date: today, start: '09:00', end: '10:00', title: 'Regional huddle',
+        webAdminPage: args[1] === 'diagnostics' ? { ok: true, diagnostics: [['⚠', 'Calendar sync', 'Check the event calendar.']] }
+          : args[1] === 'settings' ? { ok: true, settings: [
+            { key: 'portalNote', label: 'Portal note', help: 'Shown to scholars', value: 'Welcome', type: 'text', options: [], readonly: false },
+            { key: 'remDay', label: 'Reminder day', help: 'Follows the deadline', value: 'Tuesday', type: 'text', options: [], readonly: true }
+          ] }
+          : { ok: true, eventRecords: [{ row: 2, date: today, start: '09:00', end: '10:00', title: 'Regional huddle',
           type: 'Meeting', who: 'All members', rep: 'Never', until: '', place: 'Davao', details: '', invite: false }],
           eventTypes: ['Meeting'], eventRepeats: ['Never'],
           calendarEvents: [{ date: today, when: 'Fri, Dec 4 · 9 AM', title: 'START meetup', place: 'Davao' }] },
@@ -54,7 +59,7 @@ try {
           if (name === 'withFailureHandler') return handler => runner(success, handler);
           return (...args) => {
             window.__calls.push({ name, args });
-            setTimeout(() => success(response(name)), 0);
+            setTimeout(() => success(response(name, args)), 0);
           };
         }
       });
@@ -99,6 +104,28 @@ try {
     await page.locator('[aria-label="Confirm event removal"]').getByRole('button', { name: 'Remove event' }).click();
     await page.locator('#ev-form').waitFor({ state: 'detached' });
     assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'event-delete')));
+    if (viewport.width < 600) {
+      await page.locator('#nav2 [data-t="me"]').click();
+      await page.locator('#app [data-me-action="go:diagnostics"]').click();
+    } else await page.locator('#nav [data-t="diagnostics"]').click();
+    await page.locator('#app .diaglist .diag').waitFor();
+    assert.match(await page.locator('#app .diaglist').innerText(), /Calendar sync/);
+    const beforeRefresh = await page.evaluate(() => window.__calls.filter(call => call.name === 'webAdminPage' && call.args[1] === 'diagnostics').length);
+    await page.locator('#app').getByRole('button', { name: 'Run checks again' }).click();
+    await page.waitForFunction(count => window.__calls.filter(call => call.name === 'webAdminPage' && call.args[1] === 'diagnostics').length > count, beforeRefresh);
+    await page.locator('#app .diaglist .diag').waitFor();
+    if (viewport.width < 600) {
+      await page.locator('#nav2 [data-t="me"]').click();
+      await page.locator('#app [data-me-action="go:settings"]').click();
+    } else await page.locator('#nav [data-t="settings"]').click();
+    await page.locator('#set-portalNote').waitFor();
+    assert.equal(await page.locator('#set-remDay').isDisabled(), true);
+    await page.locator('#set-portalNote').fill('Updated welcome');
+    await page.locator('#app .rrdb-setting').filter({ has: page.locator('#set-portalNote') }).getByRole('button', { name: 'Save' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'setting-save'));
+    const settingCall = await page.evaluate(() => window.__calls.find(call => call.name === 'webAdminAction' && call.args[1] === 'setting-save'));
+    assert.equal(settingCall.args[2].previous, 'Welcome');
+    assert.equal(settingCall.args[2].value, 'Updated welcome');
     const meTab = viewport.width < 600 ? '#nav2 [data-t="me"]' : '#nav [data-t="me"]';
     await page.locator(meTab).click();
     await page.locator('#app h1').filter({ hasText: 'Me' }).waitFor();

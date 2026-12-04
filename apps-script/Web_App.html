@@ -2416,6 +2416,28 @@ function renderMeReact(d) {
   });
   ready(); if (role) roleChipWire();
 }
+function renderDiagnosticsReact(d) {
+  var role = S.token && S.data ? roleChip() : '';
+  window.START_REACT_RENDERER.renderDiagnostics({
+    rows:(d.admin.diagnostics || []).map(function (r) { return { tone:/❌/.test(String(r[0] || '')) ? 'bad' : /⚠/.test(String(r[0] || '')) ? 'warn' : 'ok',
+      title:String(r[1] || ''), detail:String(r[2] || '') }; }),
+    timings:WEB_TIMINGS.slice(-8).reverse().map(function (t) { return { request:t.request, ms:t.ms, bytes:t.bytes }; }),
+    trackerUrl:d.admin.tracker || '', roleChipHtml:role,
+    lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs),
+    icons:{ check:ico('check', 20), info:ico('info', 20), siren:ico('siren', 20), shield:ico('shield', 26) }
+  }, function () { delete S.data.admin.diagnostics; draw(); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
+function renderSettingsReact(d) {
+  var role = S.token && S.data ? roleChip() : '';
+  window.START_REACT_RENDERER.renderSettings({
+    token:S.token,
+    settings:(d.admin.settings || []).map(function (s) { return { key:String(s.key), label:String(s.label || ''), help:String(s.help || ''),
+      value:s.value == null ? '' : s.value, type:s.type || 'text', options:s.options || [], readonly:!!s.readonly }; }),
+    roleChipHtml:role, lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs)
+  }, function (message) { refreshAdminPage('settings', message); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   // Use the same destinations in the phone dock, ordered for each role.
@@ -2459,6 +2481,12 @@ function draw() {
     } else if (S.tab === 'me' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderMe) {
       try { renderMeReact(d); }
       catch (e) { console.error('START React profile failed; using the HTML view.', e); app(meView(d)); }
+    } else if (S.tab === 'diagnostics' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderDiagnostics) {
+      try { renderDiagnosticsReact(d); }
+      catch (e) { console.error('START React diagnostics failed; using the HTML view.', e); app(rrDiagnosticsView(d)); }
+    } else if (S.tab === 'settings' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderSettings) {
+      try { renderSettingsReact(d); }
+      catch (e) { console.error('START React settings failed; using the HTML view.', e); app(rrSettingsView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {
