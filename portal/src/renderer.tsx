@@ -21,6 +21,8 @@ import { AuthPage, type AuthData } from './AuthPage';
 import { CheckinDialog, type CheckinOptions } from './CheckinDialog';
 import { DailyDialog, type DailyOptions } from './DailyDialog';
 import { PointsDialog } from './PointsDialog';
+import { RoleSwitch, type RoleSwitchOptions } from './RoleSwitch';
+import type { ReactNode } from 'react';
 
 export interface Destination {
   id: string;
@@ -56,6 +58,7 @@ type Renderer = {
   openDaily(options: DailyOptions, onClose: (refresh?: boolean) => void, onNotice: (message: string, tone?: 'warn' | 'ok') => void,
     onCheckin: () => void, onSaved: (member?: Record<string, unknown>) => void, onSignedOut: () => void): void;
   openPoints(logoHtml: string): void;
+  setRoleSwitch(options: RoleSwitchOptions | null): void;
 };
 
 declare global {
@@ -66,6 +69,7 @@ const host = document.getElementById('app');
 if (!host) throw new Error('START portal root is missing');
 const root = createRoot(host);
 let legacyViewRevision = 0;
+let roleSwitch: RoleSwitchOptions | null = null;
 const sideHost = document.getElementById('nav');
 const bottomHost = document.getElementById('nav2');
 if (!sideHost || !bottomHost) throw new Error('START navigation roots are missing');
@@ -124,6 +128,10 @@ function closePoints() {
 function PortalPage({ markup }: { markup: string }) {
   return <div className="react-page" dangerouslySetInnerHTML={{ __html: markup }} />;
 }
+function renderPage(content: ReactNode) {
+  host!.dataset.renderer = 'react';
+  flushSync(() => root.render(<>{roleSwitch && <RoleSwitch options={roleSwitch} />}{content}</>));
+}
 
 function Navigation({ items, active, navigate }: {
   items: Destination[];
@@ -147,63 +155,52 @@ function Navigation({ items, active, navigate }: {
 
 window.START_REACT_RENDERER = {
   renderAuth(data, onAuthenticated, onRememberEmail) {
+    roleSwitch = null;
     host.dataset.renderer = 'react';
     flushSync(() => root.render(<AuthPage data={data} onAuthenticated={onAuthenticated} onRememberEmail={onRememberEmail} />));
   },
   render(markup) {
     // Existing event wiring expects the new page to be in the DOM before it runs.
     // Remount each legacy page: the old app() always replaced innerHTML, even for identical markup.
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<PortalPage key={++legacyViewRevision} markup={markup} />));
+    renderPage(<PortalPage key={++legacyViewRevision} markup={markup} />);
   },
   renderRanks(data, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<RanksPage data={data} onCheckIn={onCheckIn} />));
+    renderPage(<RanksPage data={data} onCheckIn={onCheckIn} />);
   },
   renderCalendar(data, onSelectionChange, onEditEvent, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<CalendarPage data={data} onSelectionChange={onSelectionChange} onEditEvent={onEditEvent} onCheckIn={onCheckIn} />));
+    renderPage(<CalendarPage data={data} onSelectionChange={onSelectionChange} onEditEvent={onEditEvent} onCheckIn={onCheckIn} />);
   },
   renderMe(data, onAction) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<MePage data={data} onAction={onAction} />));
+    renderPage(<MePage data={data} onAction={onAction} />);
   },
   renderDiagnostics(data, onRefresh, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<DiagnosticsPage data={data} onRefresh={onRefresh} onCheckIn={onCheckIn} />));
+    renderPage(<DiagnosticsPage data={data} onRefresh={onRefresh} onCheckIn={onCheckIn} />);
   },
   renderSettings(data, onSaved, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<SettingsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
+    renderPage(<SettingsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />);
   },
   renderOutreach(data, onSaved, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<OutreachPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
+    renderPage(<OutreachPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />);
   },
   renderHome(data, onCheckIn, onSendPending, onDaily, onNavigate) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<HomePage data={data} onCheckIn={onCheckIn} onSendPending={onSendPending} onDaily={onDaily} onNavigate={onNavigate} />));
+    renderPage(<HomePage data={data} onCheckIn={onCheckIn} onSendPending={onSendPending} onDaily={onDaily} onNavigate={onNavigate} />);
   },
   renderSchools(data, onSaved, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<SchoolsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
+    renderPage(<SchoolsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />);
   },
   renderOverview(data, onRefresh, onNotice, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<OverviewPage data={data} onRefresh={onRefresh} onNotice={onNotice} onCheckIn={onCheckIn} />));
+    renderPage(<OverviewPage data={data} onRefresh={onRefresh} onNotice={onNotice} onCheckIn={onCheckIn} />);
   },
   renderScholars(data, onRefresh, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<ScholarsPage data={data} onRefresh={onRefresh} onCheckIn={onCheckIn} />));
+    renderPage(<ScholarsPage data={data} onRefresh={onRefresh} onCheckIn={onCheckIn} />);
   },
   renderLead(data, onSelect, onAction, onCheckIn) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<LeadPage key={data.school.school} data={data} onSelect={onSelect} onAction={onAction} onCheckIn={onCheckIn} />));
+    renderPage(<LeadPage key={data.school.school} data={data} onSelect={onSelect} onAction={onAction} onCheckIn={onCheckIn} />);
   },
   renderJourney(data, onCheckIn, onDaily, onRewards, onPoints, onHome) {
-    host.dataset.renderer = 'react';
-    flushSync(() => root.render(<JourneyPage data={data} onCheckIn={onCheckIn} onDaily={onDaily} onRewards={onRewards} onPoints={onPoints} onHome={onHome} />));
+    renderPage(<JourneyPage data={data} onCheckIn={onCheckIn} onDaily={onDaily} onRewards={onRewards} onPoints={onPoints} onHome={onHome} />);
   },
+  setRoleSwitch(options) { roleSwitch = options; },
   renderNavigation(items, active, bottomIds, navigate) {
     const bottom = bottomIds.map(id => items.find(item => item.id === id)).filter((item): item is Destination => !!item);
     flushSync(() => {
@@ -212,6 +209,7 @@ window.START_REACT_RENDERER = {
     });
   },
   clearNavigation() {
+    roleSwitch = null;
     closeRewards();
     closeEventEditor();
     closePassword();

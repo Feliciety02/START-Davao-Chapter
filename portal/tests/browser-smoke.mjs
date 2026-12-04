@@ -81,6 +81,12 @@ try {
         webStart: { ok: true, mode: 'password' },
         webPasswordSignIn: { ok: true, token: 'smoke-token' },
         webLoad: data,
+        webViewAs: { ok: true, me: data.me, viewAs: { role: args[1], school: 'School A', member: '__test__', memberName: 'Mina' },
+          member: { school: 'School A', checkin: { open: false, opens: 'Monday' }, done: true, streak: 1, lead: 'Campus Lead',
+            history: [], events: [], game: { xp: 12, streak: 1, dayStreak: 0,
+              level: { n: 1, title: 'Starter', from: 0, to: 100, next: 'Explorer' },
+              saver: { available: false, used: false }, days: [], badges: [] } },
+          lead: [], ranks: [], cals: [], calendarEvents: [] },
         webJoinHistory: { ok: true, rows: [{ row: 5, name: 'Earlier Member', email: 'earlier@example.com',
           school: 'School A', schoolLabel: 'School A', status: 'Added', program: 'BS Biology', when: 'Last week' }],
           total: data.admin.joinHistoryTotal.Approved },
@@ -132,6 +138,12 @@ try {
     const overviewTab = viewport.width < 600 ? '#nav2 [data-t="admin"]' : '#nav [data-t="admin"]';
     await page.locator(overviewTab).waitFor();
     assert.equal(await page.locator(overviewTab).getAttribute('aria-current'), 'page');
+    await page.getByRole('group', { name: 'Switch role' }).getByRole('button', { name: 'Member' }).click();
+    await page.locator('#app h1').filter({ hasText: 'Rosa' }).waitFor();
+    assert.equal(await page.getByRole('group', { name: 'Switch role' }).getByRole('button', { name: 'Member' }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('group', { name: 'Switch role' }).getByRole('button', { name: 'RR' }).click();
+    await page.locator(overviewTab).waitFor();
+    await page.locator('#app .wkchart').waitFor();
     await page.locator('#app .wkchart').waitFor();
     assert.match(await page.locator('#app .reward-requests').innerText(), /Notebook/);
     await page.locator('#attn .todo li').first().locator('label.tdone').click();

@@ -2615,6 +2615,13 @@ function renderJourneyReact(d) {
 }
 function draw() {
   var d = S.data, v = views(d);
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.setRoleSwitch) {
+    var roleReal = S.viewAs ? S.real && S.real.data : d;
+    window.START_REACT_RENDERER.setRoleSwitch(roleReal && roleReal.admin ? {
+      current: S.viewAs ? S.viewAs.role : 'rr', school: S.viewAs && S.viewAs.school || '',
+      onSwitch: function (id) { if (id === 'rr') exitViewAs(); else return openViewAs(id, ''); }
+    } : null);
+  }
   var scholarsReactRendered = false;
   // Use the same destinations in the phone dock, ordered for each role.
   var pref = barPref(d);
@@ -3661,6 +3668,7 @@ function viewBanner() {                                    // the old full-width
 }
 // RR only: a small switch at the top of every page. RR · Lead · Member: one tap to use START as that role (practice), one tap back.
 function roleChip() {
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.setRoleSwitch) return '';
   var real = S.viewAs ? (S.real && S.real.data) : S.data;
   if (!real || !real.admin) return '';
   var cur = S.viewAs ? S.viewAs.role : 'rr';
