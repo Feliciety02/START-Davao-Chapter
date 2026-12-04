@@ -11,7 +11,7 @@ The candidate is built with React, TypeScript, and Vite and embedded in `apps-sc
 | Ranks | A React screen renders the podium, school standings, low membership guidance, and check-in action from the real backend payload. |
 | Rewards | A React dialog loads the catalog and requests rewards through the typed adapter. It handles loading, errors, confirmation, and the updated XP balance. The backend still reserves and approves XP. |
 | Calendar and RR events | A React screen handles the agenda, month and day selection, calendar links, and the RR event table. A React form adds, edits, and removes events through the existing server functions. Server validation and RR authorization remain authoritative. |
-| Me | A React screen renders profile, roles, XP, badges, links, and account actions. The existing password and points dialogs remain in use. |
+| Me | A React screen renders profile, roles, XP, badges, links, and account actions. A React password dialog validates input and rotates the local session token after a successful server change. The points dialog remains in the existing UI. |
 | RR Diagnostics and Settings | React screens show tracker checks and request timings, refresh checks, and edit settings with loading and error feedback. The existing backend still validates roles and values. |
 | RR Outreach | A React form records contacts and shows the recent contact table. The backend continues to validate schools, channels, outcomes, and the RR session. |
 | Scholar Home | A React screen shows check-in status, the weekly strip, brain break, XP recap, goal, upcoming events, and recent check-ins. Existing check-in and game actions remain connected. |

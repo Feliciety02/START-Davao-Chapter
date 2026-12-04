@@ -2168,6 +2168,14 @@ function showAccount(d) {
 }
 // Signed in: change password from the Me page.
 function changePassword() {
+  if (S.token && window.START_REACT_RENDERER && window.START_REACT_RENDERER.openPassword) {
+    try {
+      window.START_REACT_RENDERER.openPassword(S.token, function(token) {
+        S.token = token; keep('start_token', token);
+      }, function() { signOut(); });
+      return;
+    } catch (e) { console.error('START React password dialog failed; using the HTML view.', e); }
+  }
   var box = document.createElement('div');
   box.className = 'overlay';
   box.innerHTML = '<div class="auth"><div><h1 style="margin-top:0">Change password</h1><p class="lede">Other devices will be signed out.</p></div><div>' +

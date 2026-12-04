@@ -324,6 +324,7 @@ try {
         return (...args) => {
           window.__calls.push({ name, args });
           const result = name === 'webLoad' ? data : name === 'webRewards' ? { ok: true, state: before }
+            : name === 'webChangePassword' ? { ok: true, token: 'rotated-token' }
             : name === 'webRewardRequest' ? { ok: true, msg: 'Request sent.', state: after } : { ok: true };
           setTimeout(() => success(result), 0);
         };
@@ -374,6 +375,18 @@ try {
   await rankPage.locator('#app').getByRole('button', { name: /Change password/ }).click();
   await rankPage.locator('#ccancel').waitFor();
   await rankPage.locator('#ccancel').click();
+  await rankPage.locator('#app').getByRole('button', { name: /Change password/ }).click();
+  await rankPage.locator('#op').fill('old-secret');
+  await rankPage.locator('#n1').fill('short');
+  await rankPage.locator('#n2').fill('short');
+  await rankPage.getByRole('dialog', { name: 'Change password' }).getByRole('button', { name: 'Save' }).click();
+  assert.match(await rankPage.locator('#cerrt').innerText(), /8 or more/);
+  await rankPage.locator('#n1').fill('longer-secret-123');
+  await rankPage.locator('#n2').fill('longer-secret-123');
+  await rankPage.getByRole('dialog', { name: 'Change password' }).getByRole('button', { name: 'Save' }).click();
+  await rankPage.getByRole('dialog', { name: 'Password changed' }).waitFor();
+  assert.equal(await rankPage.evaluate(() => localStorage.getItem('start_token')), 'rotated-token');
+  await rankPage.getByRole('dialog', { name: 'Password changed' }).getByRole('button', { name: 'Done' }).click();
   if (process.env.START_SCREENSHOT === '1')
     await rankPage.screenshot({ path: join(tmpdir(), 'start-react-me-smoke.png'), fullPage: true });
   assert.deepEqual(rankErrors, [], 'Ranks browser errors');

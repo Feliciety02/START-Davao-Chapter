@@ -16,6 +16,7 @@ import { OverviewPage, type OverviewData } from './OverviewPage';
 import { ScholarsPage, type ScholarsData } from './ScholarsPage';
 import { LeadPage, type LeadData } from './LeadPage';
 import { JourneyPage, type JourneyData } from './JourneyPage';
+import { PasswordDialog } from './PasswordDialog';
 
 export interface Destination {
   id: string;
@@ -43,6 +44,7 @@ type Renderer = {
   clearNavigation(): void;
   openRewards(token: string, onNotice: (message: string, tone: 'ok' | 'warn') => void): void;
   openEventEditor(options: EventEditorOptions, onSaved: (message: string) => void): void;
+  openPassword(token: string, onToken: (token: string) => void, onSignedOut: () => void): void;
 };
 
 declare global {
@@ -62,6 +64,8 @@ let rewardRoot: Root | null = null;
 let rewardHost: HTMLElement | null = null;
 let eventRoot: Root | null = null;
 let eventHost: HTMLElement | null = null;
+let passwordRoot: Root | null = null;
+let passwordHost: HTMLElement | null = null;
 
 function closeRewards() {
   rewardRoot?.unmount();
@@ -74,6 +78,12 @@ function closeEventEditor() {
   eventHost?.remove();
   eventRoot = null;
   eventHost = null;
+}
+function closePassword() {
+  passwordRoot?.unmount();
+  passwordHost?.remove();
+  passwordRoot = null;
+  passwordHost = null;
 }
 
 function PortalPage({ markup }: { markup: string }) {
@@ -165,6 +175,7 @@ window.START_REACT_RENDERER = {
   clearNavigation() {
     closeRewards();
     closeEventEditor();
+    closePassword();
     flushSync(() => {
       sideRoot.render(null);
       bottomRoot.render(null);
@@ -186,5 +197,14 @@ window.START_REACT_RENDERER = {
     eventRoot.render(<EventEditor options={options}
       onClose={() => queueMicrotask(closeEventEditor)}
       onSaved={message => queueMicrotask(() => { closeEventEditor(); onSaved(message); })} />);
+  },
+  openPassword(token, onToken, onSignedOut) {
+    if (passwordRoot) return;
+    passwordHost = document.createElement('div');
+    document.body.appendChild(passwordHost);
+    passwordRoot = createRoot(passwordHost);
+    passwordRoot.render(<PasswordDialog token={token} onToken={onToken}
+      onSignedOut={() => queueMicrotask(() => { closePassword(); onSignedOut(); })}
+      onClose={() => queueMicrotask(closePassword)} />);
   }
 };
