@@ -21,6 +21,7 @@ export function RewardsDialog({ token, onClose, onNotice }: {
   const [confirm, setConfirm] = useState<Reward | null>(null);
   const [reload, setReload] = useState(0);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -44,7 +45,8 @@ export function RewardsDialog({ token, onClose, onNotice }: {
   }, [onClose, submitting]);
 
   async function request(reward: Reward) {
-    if (submitting) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setError('');
     try {
@@ -57,7 +59,7 @@ export function RewardsDialog({ token, onClose, onNotice }: {
       setConfirm(null);
       onNotice(result.msg || 'Request sent.', 'ok');
     } catch { setError('Could not reach START. Try again.'); }
-    finally { setSubmitting(false); }
+    finally { inFlight.current = false; setSubmitting(false); }
   }
 
   return <div className="overlay" data-react-rewards onMouseDown={event => {

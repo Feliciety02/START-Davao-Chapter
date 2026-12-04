@@ -98,11 +98,9 @@ export function invoke<K extends RpcName>(name: K, ...args: RpcContract[K]['args
     const runner = window.google?.script?.run;
     if (!runner) { reject(new Error('START is unavailable outside Google Apps Script.')); return; }
     let settled = false;
-    const timer = window.setTimeout(() => finish(new Error('START took too long. Please try again.'), true), 90000);
     function finish(value: unknown, failed: boolean) {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timer);
       if (failed) reject(asError(value)); else resolve(value as RpcContract[K]['result']);
     }
     try {

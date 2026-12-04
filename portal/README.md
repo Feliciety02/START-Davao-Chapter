@@ -10,7 +10,9 @@ The candidate is built with React, TypeScript, and Vite and embedded in `apps-sc
 | Desktop and phone navigation | React components own the destination buttons, labels, active state, and clicks. Existing role rules still decide which destinations are available. |
 | Ranks | A React screen renders the podium, school standings, low membership guidance, and check-in action from the real backend payload. |
 | Rewards | A React dialog loads the catalog and requests rewards through the typed adapter. It handles loading, errors, confirmation, and the updated XP balance. The backend still reserves and approves XP. |
-| Other screens | Sign-in, registration, Home, Journey games, Calendar, Me, Campus Lead, and RR screens still use the established HTML templates and event wiring. React remounts that markup on every `app()` call to preserve the old DOM replacement behavior. |
+| Calendar and RR events | A React screen handles the agenda, month and day selection, calendar links, and the RR event table. A React form adds, edits, and removes events through the existing server functions. Server validation and RR authorization remain authoritative. |
+| Me | A React screen renders profile, roles, XP, badges, links, and account actions. The existing password and points dialogs remain in use. |
+| Other screens | Sign-in, registration, Home, Journey games, Campus Lead, and other RR screens still use the established HTML templates and event wiring. React remounts that markup on every `app()` call to preserve the old DOM replacement behavior. |
 
 The remaining screens and state must be converted to typed React components before calling this a complete migration. Keep the `?ui=react` gate until that work and live integration testing are finished. The generated candidate currently includes both React and the legacy implementation, so its HTML payload is larger during migration.
 
@@ -25,7 +27,7 @@ node --test apps-script/tests/*.test.cjs
 npm --prefix portal run browser:smoke
 ```
 
-The browser smoke test uses installed Microsoft Edge on Windows. Set `START_EDGE_PATH` to another Chromium executable if needed. It exercises email validation, sign-in, React navigation, Me, sign-out, Ranks, a reward request, and viewport overflow with a simulated Apps Script bridge. It does not write to Google Sheets. `npm run check` embeds the Vite IIFE into the candidate HTML; `react_build.test.cjs` fails if that generated file is stale.
+The browser smoke test uses installed Microsoft Edge on Windows. Set `START_EDGE_PATH` to another Chromium executable if needed. It exercises email validation, sign-in, React navigation, Calendar, RR event add and delete, Me, both sign-out paths, Ranks, a reward request, and viewport overflow with a simulated Apps Script bridge. It also signs in, navigates, and signs out through the original default page. It does not write to Google Sheets. `npm run check` embeds the Vite IIFE into the candidate HTML; `react_build.test.cjs` fails if that generated file is stale.
 
 ## Live release and rollback
 

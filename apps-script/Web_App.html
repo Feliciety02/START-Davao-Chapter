@@ -2358,6 +2358,64 @@ function renderRanksReact(d) {
   }, startCheckin);
   ready(); if (role) roleChipWire();
 }
+function renderCalendarReact(d) {
+  var role = S.token && S.data ? roleChip() : '';
+  var list = Array.isArray(d.calendarEvents) ? d.calendarEvents :
+    d.admin ? d.admin.events : d.lead && d.lead.length ? d.lead[0].events : d.member ? d.member.events : [];
+  window.START_REACT_RENDERER.renderCalendar({
+    events: Array.isArray(list) ? list : [],
+    managedEvents: d.admin ? (d.admin.eventRecords || []) : undefined,
+    calendars: d.cals || [], roleChipHtml: role,
+    calendarIconHtml: ico('events', 24), addIconHtml: ico('calplus', 16),
+    initialMonth: START_CAL_MONTH, initialDay: START_CAL_DAY,
+    lastDayCheckIn: !!(d.member && d.member.last && dueNow(d) && !S.viewAs)
+  }, function (month, day) { START_CAL_MONTH = month; START_CAL_DAY = day; }, openEventEditor, startCheckin);
+  ready(); if (role) roleChipWire();
+}
+function renderMeReact(d) {
+  var m = d.member, g = m && m.game, role = S.token && S.data ? roleChip() : '';
+  var bar = barPref(d), desc = { journey:'Your day map, level and postcards', lead:'Members, follow-ups, join requests, attendance',
+    scholars:'Roster, join requests and data quality', schools:'Campus Leads, school records, preview a role', outreach:'Record calls, messages and follow-ups',
+    ranks:'How your school is doing this week', events:'START events and what is coming up', settings:'Region, reminders, website and access',
+    diagnostics:'Tracker checks and website speed', admin:'Your region at a glance' };
+  var roles = [];
+  if (d.admin) roles.push({ kind:'rr', label:'Regional Representative' + (d.region ? ' · ' + d.region : ''), iconHtml:ico('region', 13) });
+  (d.lead || []).forEach(function (l) { roles.push({ kind:'lead', label:'Campus Lead · ' + l.school, iconHtml:ico('school', 13) }); });
+  if (m) roles.push({ kind:'mem', label:'Scholar · ' + m.school, iconHtml:ico('user', 13) });
+  var game = g ? { xp:Number(g.xp) || 0,
+    level:{ n:Number(g.level.n) || 0, title:String(g.level.title || ''), to:Number(g.level.to) || 0,
+      next:String(g.level.next || ''), pct:Number(g.level.pct) || 0 },
+    checkins:Number(g.checkins) || 0, best:Number(g.best) || 0, events:Number(g.events) || 0, dayStreak:Number(g.dayStreak) || 0,
+    badges:(g.badges || []).map(function (b) { return { name:String(b.name || ''), desc:String(b.desc || ''), tier:String(b.tier || 'bronze'),
+      iconHtml:ico(b.icon, 34), got:!!b.got, need:Number(b.need) || 1,
+      now:b.now != null ? Number(b.now) || 0 : (b.got ? Number(b.need) || 1 : 0) }; }) } : undefined;
+  var more = views(d).filter(function (x) { return x.id !== 'me' && x.id !== 'home' && bar.indexOf(x.id) === -1; })
+    .map(function (x) { return { id:'go:' + x.id, title:x.label, description:desc[x.id] || '', iconHtml:ico(x.ic, 20) }; });
+  var tools = [];
+  if (d.admin && d.admin.tracker) tools.push({ id:'tracker', title:'Open the tracker', description:'The Google Sheet with every record', iconHtml:ico('external', 20), href:d.admin.tracker });
+  (d.cals || []).slice(0, 3).forEach(function (c, i) { tools.push({ id:'cal:' + i, title:'Add ' + c.name, description:'To your Google Calendar', iconHtml:ico('calplus', 20), href:c.url }); });
+  var help = [];
+  if (g) help.push({ id:'points', title:'How points work', description:'Check-ins, brain breaks and rewards', iconHtml:ico('star', 20) });
+  if (d.rrEmail && !d.admin) help.push({ id:'rr', title:'Message ' + (d.rr || 'your Regional Representative'), description:d.rrEmail,
+    iconHtml:ico('mail', 20), href:'mailto:' + d.rrEmail });
+  var iconNames = ['key','devices','logout','shield','check','flame','events','bolt','arrow','external','lock'];
+  var icons = {}; iconNames.forEach(function (key) { icons[key] = ico(key, key === 'lock' ? 14 : 20); });
+  window.START_REACT_RENDERER.renderMe({
+    name:d.me.name || d.me.email, email:d.me.email, initials:initials(d.me.name || d.me.email),
+    roles:roles, game:game, more:more, tools:tools, help:help,
+    canManageAccount:!S.viewAs, about:'START ' + (d.region || '') + (d.version ? ' · version ' + d.version : '') + (d.updated ? ' · updated ' + d.updated : ''),
+    roleChipHtml:role, lastDayCheckIn:!!(m && m.last && dueNow(d) && !S.viewAs), icons:icons
+  }, function (id) {
+    if (id.indexOf('go:') === 0) { S.tab = id.slice(3); keep('start_tab', S.tab);
+      if (S.tab === 'admin' && ADMIN_OVERVIEW_DIRTY) load(true); else draw(); window.scrollTo(0, 0); }
+    else if (id === 'points') showPointsHelp();
+    else if (id === 'change-password') changePassword();
+    else if (id === 'sign-out-all') signOutAll();
+    else if (id === 'sign-out') signOut(true);
+    else if (id === 'check-in') startCheckin();
+  });
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   // Use the same destinations in the phone dock, ordered for each role.
@@ -2395,6 +2453,12 @@ function draw() {
     if (S.tab === 'ranks' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderRanks) {
       try { renderRanksReact(d); }
       catch (e) { console.error('START React ranks failed; using the HTML view.', e); app(ranksView(d)); }
+    } else if (S.tab === 'events' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderCalendar) {
+      try { renderCalendarReact(d); }
+      catch (e) { console.error('START React calendar failed; using the HTML view.', e); app(eventsView(d)); }
+    } else if (S.tab === 'me' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderMe) {
+      try { renderMeReact(d); }
+      catch (e) { console.error('START React profile failed; using the HTML view.', e); app(meView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {
@@ -3945,6 +4009,16 @@ function openEventEditor(row) {
   if (rrLocked() || !S.data || !S.data.admin) return;
   var a = S.data.admin, old = (a.eventRecords || []).filter(function(e) { return e.row === row; })[0] ||
     { row:0, date:'', start:'', end:'', title:'', type:'Meeting', who:'All members', rep:'Never', until:'', place:'', details:'', invite:false };
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.openEventEditor) {
+    try {
+      window.START_REACT_RENDERER.openEventEditor({ token:S.token,
+        record:Object.assign({ row:0, date:'', start:'', end:'', title:'', type:'Meeting', who:'All members', rep:'Never', until:'', place:'', details:'', invite:false }, old),
+        types:a.eventTypes || [], repeats:a.eventRepeats || [],
+        schools:a.scholarChoices && a.scholarChoices.schools || []
+      }, function(message) { refreshAdminPage('events', message); });
+      return;
+    } catch (e) { console.error('START React event editor failed; using the HTML view.', e); }
+  }
   var box = document.createElement('div'); box.className = 'overlay';
   var field = function(k,label,type,wide) { return '<label class="' + (wide ? 'wide' : '') + '">' + label +
     '<input id="ev-' + k + '" type="' + (type || 'text') + '" value="' + esc(old[k] || '') + '" maxlength="500"></label>'; };

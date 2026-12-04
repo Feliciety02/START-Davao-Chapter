@@ -10,10 +10,14 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const source = resolve(here, '../../apps-script/Web_App_React.html');
 const edge = process.env.START_EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const temporary = join(tmpdir(), `start-react-smoke-${randomUUID()}.html`);
+const legacyTemporary = join(tmpdir(), `start-legacy-smoke-${randomUUID()}.html`);
 const boot = { region: 'XI', regionName: 'Davao', pics: {}, mark: '', place: null, appOrigin: '', version: 'browser-test' };
 const html = (await readFile(source, 'utf8')).replace('"__START_BOOT__"', JSON.stringify(boot));
 assert.ok(!html.includes('"__START_BOOT__"'), 'Apps Script boot marker was not replaced');
 await writeFile(temporary, html);
+const legacyHtml = (await readFile(resolve(here, '../../apps-script/Web_App.html'), 'utf8'))
+  .replace('"__START_BOOT__"', JSON.stringify(boot));
+await writeFile(legacyTemporary, legacyHtml);
 
 let browser;
 try {
@@ -31,12 +35,18 @@ try {
         lead: [], ranks: [], cals: [], calendarEvents: [], region: 'XI', version: 'browser-test'
       };
       window.__calls = [];
+      const today = new Date().toISOString().slice(0, 10);
       const response = name => ({
         webStart: { ok: true, mode: 'password' },
         webPasswordSignIn: { ok: true, token: 'smoke-token' },
         webLoad: data,
+        webAdminPage: { ok: true, eventRecords: [{ row: 2, date: today, start: '09:00', end: '10:00', title: 'Regional huddle',
+          type: 'Meeting', who: 'All members', rep: 'Never', until: '', place: 'Davao', details: '', invite: false }],
+          eventTypes: ['Meeting'], eventRepeats: ['Never'],
+          calendarEvents: [{ date: today, when: 'Fri, Dec 4 · 9 AM', title: 'START meetup', place: 'Davao' }] },
         webLogos: { ok: true, logos: {}, v: 'test' },
-        webSignOut: { ok: true }
+        webSignOut: { ok: true },
+        webSignOutAll: { ok: true }
       })[name] || { ok: true };
       const runner = (success, failure) => new Proxy({}, {
         get(_target, name) {
@@ -65,11 +75,36 @@ try {
     const overviewTab = viewport.width < 600 ? '#nav2 [data-t="admin"]' : '#nav [data-t="admin"]';
     await page.locator(overviewTab).waitFor();
     assert.equal(await page.locator(overviewTab).getAttribute('aria-current'), 'page');
+    const eventsTab = viewport.width < 600 ? '#nav2 [data-t="events"]' : '#nav [data-t="events"]';
+    await page.locator(eventsTab).click();
+    await page.locator('#app .startcal').waitFor();
+    assert.match(await page.locator('#app .event-agenda').innerText(), /START meetup/);
+    const monthBefore = await page.locator('#app .startcal-head h2').innerText();
+    await page.locator('#app [aria-label="Next month"]').click();
+    assert.notEqual(await page.locator('#app .startcal-head h2').innerText(), monthBefore);
+    await page.locator('#app .startcal-controls').getByRole('button', { name: 'Today' }).click();
+    assert.equal(await page.locator('#app .startcal-head h2').innerText(), monthBefore);
+    await page.locator('#app').getByRole('button', { name: 'Add event' }).click();
+    await page.locator('#ev-form').waitFor();
+    await page.locator('#ev-save').click();
+    assert.match(await page.locator('#ev-error').innerText(), /title and date/);
+    await page.locator('#ev-title').fill('New meeting');
+    await page.locator('#ev-date').fill('2026-12-10');
+    await page.locator('#ev-save').click();
+    await page.locator('#ev-form').waitFor({ state: 'detached' });
+    assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'event-save')));
+    await page.locator('#app .tablebox').getByRole('button', { name: 'Edit' }).click();
+    await page.locator('#ev-form').waitFor();
+    await page.locator('#ev-form').getByRole('button', { name: 'Remove event' }).first().click();
+    await page.locator('[aria-label="Confirm event removal"]').getByRole('button', { name: 'Remove event' }).click();
+    await page.locator('#ev-form').waitFor({ state: 'detached' });
+    assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'event-delete')));
     const meTab = viewport.width < 600 ? '#nav2 [data-t="me"]' : '#nav [data-t="me"]';
     await page.locator(meTab).click();
     await page.locator('#app h1').filter({ hasText: 'Me' }).waitFor();
     assert.equal(await page.locator(meTab).getAttribute('aria-current'), 'page');
-    await page.locator('#app button.mrow.out').click();
+    const signOutRpc = viewport.width < 600 ? 'webSignOutAll' : 'webSignOut';
+    await page.locator(`#app [data-me-action="${viewport.width < 600 ? 'sign-out-all' : 'sign-out'}"]`).click();
     await page.locator('#em:visible').waitFor();
     assert.equal(await page.locator('#nav .tab, #nav2 .tab').count(), 0, 'React navigation clears on sign-out');
     assert.equal(await page.evaluate(() => {
@@ -80,7 +115,7 @@ try {
     }), 'Original', 'Repeated legacy render replaces imperatively changed DOM');
     assert.deepEqual(errors, [], `${viewport.width}px browser errors`);
     const names = await page.evaluate(() => window.__calls.map(call => call.name));
-    for (const name of ['webStart', 'webPasswordSignIn', 'webLoad', 'webSignOut'])
+    for (const name of ['webStart', 'webPasswordSignIn', 'webLoad', signOutRpc])
       assert.ok(names.includes(name), `${name} did not reach the Apps Script adapter`);
     await context.close();
     console.log(`React browser smoke passed at ${viewport.width}px`);
@@ -94,7 +129,13 @@ try {
     localStorage.setItem('start_tab', 'ranks');
     const data = {
       ok: true, me: { email: 'member@example.com', first: 'Mina', name: 'Mina Member' },
-      member: { school: 'School D', checkin: { open: false }, done: false }, lead: [],
+      member: { school: 'School D', checkin: { open: false }, done: false, game: {
+        xp: 45, level: { n: 2, title: 'Explorer', to: 100, next: 'Navigator', pct: 45 },
+        checkins: 2, best: 2, events: 1, dayStreak: 3, badges: [
+          { name: 'First steps', desc: 'Your first check-in', tier: 'bronze', icon: 'check', got: true, need: 1, now: 1 },
+          { name: 'On a roll', desc: 'Three check-ins', tier: 'silver', icon: 'flame', got: false, need: 3, now: 2 }
+        ], days: []
+      } }, lead: [],
       ranksMin: 3, ranksHidden: 1, ranks: [
         { name: 'School A', rank: 1, rate: 75, answered: 3, members: 4, streak: 2 },
         { name: 'School B', rank: 2, rate: 50, answered: 2, members: 4, streak: 1 },
@@ -140,11 +181,57 @@ try {
   assert.deepEqual(rewardCalls[0].args, ['rank-token', '2']);
   await rankPage.locator('[data-react-rewards]').getByRole('button', { name: 'Close' }).click();
   await rankPage.locator('[data-react-rewards]').waitFor({ state: 'detached' });
+  await rankPage.locator('#nav2 [data-t="me"]').click();
+  await rankPage.locator('#app .me-profile-card').waitFor();
+  assert.match(await rankPage.locator('#app .me-profile-card').innerText(), /Level 2 · Explorer/);
+  await rankPage.locator('#app .mbadges summary').click();
+  assert.equal(await rankPage.locator('#app .badge3').count(), 2);
+  await rankPage.locator('#app').getByRole('button', { name: /How points work/ }).click();
+  await rankPage.locator('#phok').waitFor();
+  await rankPage.locator('#phok').click();
+  await rankPage.locator('#app').getByRole('button', { name: /Change password/ }).click();
+  await rankPage.locator('#ccancel').waitFor();
+  await rankPage.locator('#ccancel').click();
+  if (process.env.START_SCREENSHOT === '1')
+    await rankPage.screenshot({ path: join(tmpdir(), 'start-react-me-smoke.png'), fullPage: true });
   assert.deepEqual(rankErrors, [], 'Ranks browser errors');
   assert.ok(await rankPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Ranks page overflows the phone viewport');
   await rankContext.close();
   console.log('React Ranks smoke passed at 390px');
+
+  const legacyContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const legacyPage = await legacyContext.newPage();
+  const legacyErrors = [];
+  legacyPage.on('pageerror', error => legacyErrors.push(error.message));
+  await legacyPage.addInitScript(() => {
+    const data = { ok: true, me: { email: 'rr@example.com', first: 'Rosa', name: 'Rosa Ramos' },
+      admin: { totals: { leadsDone: 0, leads: 0, answered: 0, members: 0, help: 0 }, weekly: [], help: [], rewardPending: [] },
+      lead: [], ranks: [], cals: [], calendarEvents: [] };
+    const runner = (success, failure) => new Proxy({}, {
+      get(_target, name) {
+        if (name === 'withSuccessHandler') return handler => runner(handler, failure);
+        if (name === 'withFailureHandler') return handler => runner(success, handler);
+        return () => setTimeout(() => success(name === 'webStart' ? { ok: true, mode: 'password' }
+          : name === 'webPasswordSignIn' ? { ok: true, token: 'legacy-token' }
+            : name === 'webLoad' ? data : { ok: true }), 0);
+      }
+    });
+    window.google = { script: { run: runner() } };
+  });
+  await legacyPage.goto(pathToFileURL(legacyTemporary).href);
+  await legacyPage.locator('#em:visible').fill('rr@example.com');
+  await legacyPage.locator('#next').click();
+  await legacyPage.locator('#pw:visible').fill('test-password');
+  await legacyPage.locator('#next').click();
+  await legacyPage.locator('#nav [data-t="admin"]').waitFor();
+  await legacyPage.locator('#nav [data-t="me"]').click();
+  await legacyPage.locator('#app h1').filter({ hasText: 'Me' }).waitFor();
+  await legacyPage.locator('#app button.mrow.out').click();
+  await legacyPage.locator('#em:visible').waitFor();
+  assert.deepEqual(legacyErrors, [], 'Default portal browser errors');
+  console.log('Default portal browser smoke passed at 1280px');
 } finally {
   if (browser) await browser.close();
   await unlink(temporary);
+  await unlink(legacyTemporary);
 }
