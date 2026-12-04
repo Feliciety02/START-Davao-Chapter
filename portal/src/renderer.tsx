@@ -53,7 +53,7 @@ type Renderer = {
   openCheckin(options: CheckinOptions, onClose: () => void, onSuccess: (member?: Record<string, unknown>, already?: boolean) => void,
     onOffline: (answers: Record<string, unknown>) => boolean, onSignedOut: () => void, onPracticeDone: () => void): void;
   closeCheckin(): void;
-  openDaily(options: DailyOptions, onClose: () => void, onNotice: (message: string, tone?: 'warn' | 'ok') => void,
+  openDaily(options: DailyOptions, onClose: (refresh?: boolean) => void, onNotice: (message: string, tone?: 'warn' | 'ok') => void,
     onCheckin: () => void, onSaved: (member?: Record<string, unknown>) => void, onSignedOut: () => void): void;
   openPoints(logoHtml: string): void;
 };
@@ -216,6 +216,8 @@ window.START_REACT_RENDERER = {
     closeEventEditor();
     closePassword();
     closePoints();
+    closeCheckin();
+    closeDaily();
     flushSync(() => {
       sideRoot.render(null);
       bottomRoot.render(null);
@@ -239,7 +241,7 @@ window.START_REACT_RENDERER = {
     document.body.appendChild(dailyHost);
     dailyRoot = createRoot(dailyHost);
     dailyRoot.render(<DailyDialog options={options}
-      onClose={() => queueMicrotask(() => { closeDaily(); onClose(); })}
+      onClose={refresh => queueMicrotask(() => { closeDaily(); onClose(refresh); })}
       onNotice={onNotice}
       onCheckin={() => queueMicrotask(() => { closeDaily(); onCheckin(); })}
       onSaved={onSaved}

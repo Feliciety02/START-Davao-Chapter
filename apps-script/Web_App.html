@@ -3098,7 +3098,7 @@ function openDaily(day) {
       var icons = {}; Object.keys(MEMI).forEach(function (id) { icons[id] = memIcon(id, 56); });
       window.START_REACT_RENDERER.openDaily({ token: S.token, day: day, dayLabel: t ? t.label + ', ' + t.date : 'Today',
         practiceAs: testing() ? S.viewAs.member : '', logoHtml: startLogo(52), memoryIcons: icons },
-        function () { S.later = true; S.tab = 'journey'; draw(); if (!testing()) load(true); },
+        function (refresh) { S.later = true; S.tab = 'journey'; draw(); if (refresh && !testing()) load(true); },
         banner, startCheckin,
         function (member) { if (member && !testing()) { S.data.member = member; snapSave(S.data); } }, signOut);
       return;

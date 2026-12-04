@@ -31,7 +31,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 export function DailyDialog({ options, onClose, onNotice, onCheckin, onSaved, onSignedOut }: {
-  options: DailyOptions; onClose: () => void; onNotice: (text: string, tone?: 'warn' | 'ok') => void;
+  options: DailyOptions; onClose: (refresh?: boolean) => void; onNotice: (text: string, tone?: 'warn' | 'ok') => void;
   onCheckin: () => void; onSaved: (member?: Record<string, unknown>) => void; onSignedOut: () => void;
 }) {
   const [game, setGame] = useState<Game | null>(null);
@@ -77,7 +77,7 @@ export function DailyDialog({ options, onClose, onNotice, onCheckin, onSaved, on
       if (response.signedOut) { onSignedOut(); return; }
       if (response.checkin) { onCheckin(); return; }
       if (!response.ok || response.over || !response.game) {
-        onNotice(response.msg || 'Could not open today’s brain break. Try again.', response.ok ? undefined : 'warn'); onClose(); return;
+        onNotice(response.msg || 'Could not open today’s brain break. Try again.', response.ok ? undefined : 'warn'); onClose(!!response.over); return;
       }
       const opened = response.game as unknown as Game;
       setGame(opened); setDay(String(response.day || options.day || ''));

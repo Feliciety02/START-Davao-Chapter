@@ -11,7 +11,7 @@ export function PointsDialog({ logoHtml, onClose }: { logoHtml: string; onClose:
     <div className="sure pointshelp" role="dialog" aria-modal="true" aria-label="How points work">
       <span dangerouslySetInnerHTML={{ __html: logoHtml }} /><h2>How points work</h2>
       <ul className="phl">{items.map(([title, description]) => <li key={title}><b>{title}</b><span>{description}</span></li>)}</ul>
-      <div className="actions" style={{ justifyContent: 'center' }}><button className="pillbtn" type="button" onClick={onClose}>Got it</button></div>
+      <div className="actions" style={{ justifyContent: 'center' }}><button className="pillbtn" id="phok" type="button" onClick={onClose}>Got it</button></div>
     </div>
   </div>;
 }
