@@ -9,6 +9,8 @@ import { EventEditor, type EventEditorOptions } from './EventEditor';
 import { MePage, type MePageData } from './MePage';
 import { DiagnosticsPage, type DiagnosticsData } from './DiagnosticsPage';
 import { SettingsPage, type SettingsData } from './SettingsPage';
+import { OutreachPage, type OutreachData } from './OutreachPage';
+import { HomePage, type HomePageData } from './HomePage';
 
 export interface Destination {
   id: string;
@@ -24,6 +26,8 @@ type Renderer = {
   renderMe(data: MePageData, onAction: (id: string) => void): void;
   renderDiagnostics(data: DiagnosticsData, onRefresh: () => void, onCheckIn: () => void): void;
   renderSettings(data: SettingsData, onSaved: (message: string) => void, onCheckIn: () => void): void;
+  renderOutreach(data: OutreachData, onSaved: (message: string) => void, onCheckIn: () => void): void;
+  renderHome(data: HomePageData, onCheckIn: () => void, onSendPending: () => void, onDaily: () => void, onNavigate: (id: string) => void): void;
   renderNavigation(items: Destination[], active: string, bottomIds: string[], navigate: (id: string) => void): void;
   clearNavigation(): void;
   openRewards(token: string, onNotice: (message: string, tone: 'ok' | 'warn') => void): void;
@@ -111,6 +115,14 @@ window.START_REACT_RENDERER = {
   renderSettings(data, onSaved, onCheckIn) {
     host.dataset.renderer = 'react';
     flushSync(() => root.render(<SettingsPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
+  },
+  renderOutreach(data, onSaved, onCheckIn) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<OutreachPage data={data} onSaved={onSaved} onCheckIn={onCheckIn} />));
+  },
+  renderHome(data, onCheckIn, onSendPending, onDaily, onNavigate) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<HomePage data={data} onCheckIn={onCheckIn} onSendPending={onSendPending} onDaily={onDaily} onNavigate={onNavigate} />));
   },
   renderNavigation(items, active, bottomIds, navigate) {
     const bottom = bottomIds.map(id => items.find(item => item.id === id)).filter((item): item is Destination => !!item);

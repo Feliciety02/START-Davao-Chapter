@@ -47,11 +47,11 @@ function niceDate(value: string) {
 function Icon({ html }: { html: string }) {
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
-function EventCards({ events, addIconHtml, calendarIconHtml }: {
-  events: CalendarEvent[]; addIconHtml: string; calendarIconHtml: string;
+export function EventCards({ events, addIconHtml, calendarIconHtml, column = true }: {
+  events: CalendarEvent[]; addIconHtml: string; calendarIconHtml: string; column?: boolean;
 }) {
   if (!events.length) return <div className="noev"><Icon html={calendarIconHtml} /><p className="muted">No events in the next 3 weeks.</p></div>;
-  return <div className="tklist">{events.map((event, index) => {
+  return <div className={column ? 'tklist' : 'tkrow'}>{events.map((event, index) => {
     const [day, time = ''] = (event.when || '').split(' · ');
     const parts = day.match(/^(\w{3}),\s*(\w{3})\s+(\d+)/);
     return <div className="tk" key={`${event.date || day}-${event.title}-${index}`}>

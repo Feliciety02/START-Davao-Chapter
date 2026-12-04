@@ -2438,6 +2438,47 @@ function renderSettingsReact(d) {
   }, function (message) { refreshAdminPage('settings', message); }, startCheckin);
   ready(); if (role) roleChipWire();
 }
+function renderOutreachReact(d) {
+  var a = d.admin, role = S.token && S.data ? roleChip() : '';
+  window.START_REACT_RENDERER.renderOutreach({
+    token:S.token, records:a.outreach || [], schools:a.scholarChoices && a.scholarChoices.schools || [],
+    channels:a.outreachChannels || [], outcomes:a.outreachOutcomes || [], roleChipHtml:role,
+    lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs)
+  }, function (message) { refreshAdminPage('outreach', message); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
+function renderHomeReact(d) {
+  var m = d.member, g = m.game, ck = m.checkin, role = S.token && S.data ? roleChip() : '';
+  STAMP = m.school;
+  var today = (g && g.days || []).filter(function (day) { return day.today; })[0];
+  var L = g && g.level, recap = g && g.recap, span = L && L.to ? L.to - L.from : 0;
+  var progress = span ? Math.max(0, Math.min(100, Math.round(100 * (g.xp - L.from) / span))) : 100;
+  var greeting = greet(), icons = {};
+  ['spark','arrow','flame','bolt','star','shield','pen','check','events','user','calplus'].forEach(function (key) { icons[key] = ico(key, 18); });
+  window.START_REACT_RENDERER.renderHome({
+    first:d.me.first, school:m.school, schoolLineHtml:schoolLine(m.school, 26),
+    greeting:greeting[1], greetingIconHtml:ico(greeting[0], 15), roleChipHtml:role,
+    note:d.note ? { by:d.rr || 'Your RR', text:d.note, logoHtml:startLogo(54) } : undefined,
+    leadNote:m.leadNote ? { by:m.leadNote.by, text:m.leadNote.text, logoHtml:startLogo(48) } : undefined,
+    checkin:ck ? { open:!!ck.open, late:!!ck.late, last:!!ck.last, due:String(ck.due || ''),
+      lateUntil:String(ck.lateUntil || ''), opens:String(ck.opens || '') } : undefined,
+    done:!!m.done, pending:!!pendingGet(), weekStreak:Number(m.streak) || 0, lead:m.lead || '',
+    daily:today && today.kind === 'game' ? { state:today.state, max:Number(today.max) || 0, xp:Number(today.xp) || 0,
+      logoHtml:startLogo(52, today.state === 'done' ? 'win' : 'idle') } : undefined,
+    recap:recap ? { days:Number(recap.days) || 0, of:Number(recap.of) || 0, xp:Number(recap.xp) || 0,
+      stars:Number(recap.stars) || 0, dayStreak:Number(g.dayStreak) || 0, level:Number(L.n) || 0,
+      progress:progress, toNext:L.to ? Math.max(0, L.to - g.xp) : 0, next:L.next || '' } : undefined,
+    goal:g && g.goal ? { done:Number(g.goal.done) || 0, total:Number(g.goal.total) || 0, checkinDone:!!m.done,
+      eventDone:g.goal.done - (m.done ? 1 : 0) > 0, levelTitle:L.title || '', xp:Number(g.xp) || 0,
+      levelTo:Number(L.to) || 0, levelPct:Number(L.pct) || 0, ringHtml:ring(g.goal.done, g.goal.total, 104) } : undefined,
+    events:m.events || [], history:(m.history || []).map(function (x) { var p = moodPos(x.vibe); return {
+      date:String(x.date || ''), mood:p < 0 ? '' : MOOD[p].word, faceHtml:miniFace(p, 46) }; }),
+    postcardHtml:postcard(), icons:icons
+  }, startCheckin, sendPending, function () { openDaily(); }, function (id) {
+    S.tab = id; keep('start_tab', id); draw(); window.scrollTo(0, 0);
+  });
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   // Use the same destinations in the phone dock, ordered for each role.
@@ -2487,6 +2528,12 @@ function draw() {
     } else if (S.tab === 'settings' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderSettings) {
       try { renderSettingsReact(d); }
       catch (e) { console.error('START React settings failed; using the HTML view.', e); app(rrSettingsView(d)); }
+    } else if (S.tab === 'outreach' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderOutreach) {
+      try { renderOutreachReact(d); }
+      catch (e) { console.error('START React outreach failed; using the HTML view.', e); app(rrOutreachView(d)); }
+    } else if (S.tab === 'home' && d.member && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderHome) {
+      try { renderHomeReact(d); }
+      catch (e) { console.error('START React home failed; using the HTML view.', e); app(memberView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {

@@ -31,7 +31,8 @@ try {
       const data = {
         ok: true,
         me: { email: 'rr@example.com', first: 'Rosa', name: 'Rosa Ramos' },
-        admin: { totals: { leadsDone: 0, leads: 0, answered: 0, members: 0, help: 0 }, weekly: [], help: [], rewardPending: [] },
+        admin: { totals: { leadsDone: 0, leads: 0, answered: 0, members: 0, help: 0 }, weekly: [], help: [], rewardPending: [],
+          scholarChoices: { schools: ['School A'] } },
         lead: [], ranks: [], cals: [], calendarEvents: [], region: 'XI', version: 'browser-test'
       };
       window.__calls = [];
@@ -41,6 +42,7 @@ try {
         webPasswordSignIn: { ok: true, token: 'smoke-token' },
         webLoad: data,
         webAdminPage: args[1] === 'diagnostics' ? { ok: true, diagnostics: [['⚠', 'Calendar sync', 'Check the event calendar.']] }
+          : args[1] === 'outreach' ? { ok: true, outreach: [], outreachChannels: ['Email'], outreachOutcomes: ['Reached'] }
           : args[1] === 'settings' ? { ok: true, settings: [
             { key: 'portalNote', label: 'Portal note', help: 'Shown to scholars', value: 'Welcome', type: 'text', options: [], readonly: false },
             { key: 'remDay', label: 'Reminder day', help: 'Follows the deadline', value: 'Tuesday', type: 'text', options: [], readonly: true }
@@ -106,6 +108,18 @@ try {
     assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'event-delete')));
     if (viewport.width < 600) {
       await page.locator('#nav2 [data-t="me"]').click();
+      await page.locator('#app [data-me-action="go:outreach"]').click();
+    } else await page.locator('#nav [data-t="outreach"]').click();
+    await page.locator('#or-person').waitFor();
+    await page.locator('#or-person').fill('Campus Lead');
+    await page.locator('#or-next').fill('Follow up next week');
+    await page.locator('#app').getByRole('button', { name: 'Save contact' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'outreach-save'));
+    const outreachCall = await page.evaluate(() => window.__calls.find(call => call.name === 'webAdminAction' && call.args[1] === 'outreach-save'));
+    assert.equal(outreachCall.args[2].school, 'School A');
+    assert.equal(outreachCall.args[2].person, 'Campus Lead');
+    if (viewport.width < 600) {
+      await page.locator('#nav2 [data-t="me"]').click();
       await page.locator('#app [data-me-action="go:diagnostics"]').click();
     } else await page.locator('#nav [data-t="diagnostics"]').click();
     await page.locator('#app .diaglist .diag').waitFor();
@@ -156,12 +170,15 @@ try {
     localStorage.setItem('start_tab', 'ranks');
     const data = {
       ok: true, me: { email: 'member@example.com', first: 'Mina', name: 'Mina Member' },
-      member: { school: 'School D', checkin: { open: false }, done: false, game: {
-        xp: 45, level: { n: 2, title: 'Explorer', to: 100, next: 'Navigator', pct: 45 },
+      member: { school: 'School D', checkin: { open: false, opens: 'Monday' }, done: false,
+        streak: 2, lead: 'Campus Lead', events: [{ date: new Date().toISOString().slice(0, 10), when: 'Fri, Dec 4 · 9 AM', title: 'START meetup', place: 'Davao' }],
+        history: [{ date: 'Fri, Dec 4', vibe: '🙂 Good' }], game: {
+        xp: 45, level: { n: 2, title: 'Explorer', from: 0, to: 100, next: 'Navigator', pct: 45 },
         checkins: 2, best: 2, events: 1, dayStreak: 3, badges: [
           { name: 'First steps', desc: 'Your first check-in', tier: 'bronze', icon: 'check', got: true, need: 1, now: 1 },
           { name: 'On a roll', desc: 'Three check-ins', tier: 'silver', icon: 'flame', got: false, need: 3, now: 2 }
-        ], days: []
+        ], days: [{ today: true, kind: 'game', state: 'today', max: 10 }],
+        recap: { days: 2, of: 5, xp: 25, stars: 3 }, goal: { done: 1, total: 2 }
       } }, lead: [],
       ranksMin: 3, ranksHidden: 1, ranks: [
         { name: 'School A', rank: 1, rate: 75, answered: 3, members: 4, streak: 2 },
@@ -195,6 +212,20 @@ try {
   assert.equal(await rankPage.locator('.rank-pod').count(), 3);
   assert.match(await rankPage.locator('.rank-guidance').innerText(), /1 more eligible member needed for School D/);
   assert.match(await rankPage.locator('.rank-board-foot').innerText(), /1 other school is hidden/);
+  await rankPage.locator('#nav2 [data-t="home"]').click();
+  await rankPage.locator('#app .ph.home').waitFor();
+  assert.match(await rankPage.locator('#app .dailycard').innerText(), /brain break/);
+  assert.match(await rankPage.locator('#app .goal').innerText(), /This week's goal/);
+  assert.equal(await rankPage.locator('#app .facetl .ftl').count(), 1);
+  assert.ok(await rankPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Home overflows the phone viewport');
+  if (process.env.START_SCREENSHOT === '1') {
+    await rankPage.waitForTimeout(800);
+    await rankPage.screenshot({ path: join(tmpdir(), 'start-react-home-smoke.png'), fullPage: true });
+  }
+  await rankPage.locator('#app').getByRole('link', { name: 'See all' }).click();
+  await rankPage.locator('#app .startcal').waitFor();
+  await rankPage.locator('#nav2 [data-t="ranks"]').click();
+  await rankPage.locator('#app .rank-podium').waitFor();
   if (process.env.START_SCREENSHOT === '1')
     await rankPage.screenshot({ path: join(tmpdir(), 'start-react-ranks-smoke.png'), fullPage: true });
   await rankPage.evaluate(() => showRewards());
