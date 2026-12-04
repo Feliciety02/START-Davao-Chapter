@@ -282,11 +282,12 @@ try {
   await rankContext.close();
   console.log('React Ranks smoke passed at 390px');
 
-  const legacyContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const legacyPage = await legacyContext.newPage();
-  const legacyErrors = [];
-  legacyPage.on('pageerror', error => legacyErrors.push(error.message));
-  await legacyPage.addInitScript(() => {
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    const legacyContext = await browser.newContext({ viewport });
+    const legacyPage = await legacyContext.newPage();
+    const legacyErrors = [];
+    legacyPage.on('pageerror', error => legacyErrors.push(error.message));
+    await legacyPage.addInitScript(() => {
     const data = { ok: true, me: { email: 'rr@example.com', first: 'Rosa', name: 'Rosa Ramos' },
       admin: { totals: { leadsDone: 0, leads: 0, answered: 0, members: 0, help: 0 }, weekly: [], help: [], rewardPending: [] },
       lead: [], ranks: [], cals: [], calendarEvents: [] };
@@ -300,19 +301,21 @@ try {
       }
     });
     window.google = { script: { run: runner() } };
-  });
-  await legacyPage.goto(pathToFileURL(legacyTemporary).href);
-  await legacyPage.locator('#em:visible').fill('rr@example.com');
-  await legacyPage.locator('#next').click();
-  await legacyPage.locator('#pw:visible').fill('test-password');
-  await legacyPage.locator('#next').click();
-  await legacyPage.locator('#nav [data-t="admin"]').waitFor();
-  await legacyPage.locator('#nav [data-t="me"]').click();
-  await legacyPage.locator('#app h1').filter({ hasText: 'Me' }).waitFor();
-  await legacyPage.locator('#app button.mrow.out').click();
-  await legacyPage.locator('#em:visible').waitFor();
-  assert.deepEqual(legacyErrors, [], 'Default portal browser errors');
-  console.log('Default portal browser smoke passed at 1280px');
+    });
+    await legacyPage.goto(pathToFileURL(legacyTemporary).href);
+    await legacyPage.locator('#em:visible').fill('rr@example.com');
+    await legacyPage.locator('#next').click();
+    await legacyPage.locator('#pw:visible').fill('test-password');
+    await legacyPage.locator('#next').click();
+    await legacyPage.locator('#nav [data-t="admin"]').waitFor({ state: 'attached' });
+    await legacyPage.locator(viewport.width < 600 ? '#nav2 [data-t="me"]' : '#nav [data-t="me"]').click();
+    await legacyPage.locator('#app h1').filter({ hasText: 'Me' }).waitFor();
+    await legacyPage.locator('#app button.mrow.out').click();
+    await legacyPage.locator('#em:visible').waitFor();
+    assert.deepEqual(legacyErrors, [], 'Default portal browser errors');
+    await legacyContext.close();
+    console.log(`Default portal browser smoke passed at ${viewport.width}px`);
+  }
 } finally {
   if (browser) await browser.close();
   await unlink(temporary);

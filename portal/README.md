@@ -31,7 +31,7 @@ node --test apps-script/tests/*.test.cjs
 npm --prefix portal run browser:smoke
 ```
 
-The browser smoke test uses installed Microsoft Edge on Windows. Set `START_EDGE_PATH` to another Chromium executable if needed. It exercises email validation, sign-in, React navigation, Home, Calendar, RR event add and delete, Schools add and rename, Diagnostics, Settings, Outreach, Me, both sign-out paths, Ranks, a reward request, and viewport overflow with a simulated Apps Script bridge. It also signs in, navigates, and signs out through the original default page. It does not write to Google Sheets. `npm run check` embeds the Vite IIFE into the candidate HTML; `react_build.test.cjs` fails if that generated file is stale.
+The browser smoke test uses installed Microsoft Edge on Windows. Set `START_EDGE_PATH` to another Chromium executable if needed. It exercises email validation, sign-in, React navigation, Home, Calendar, RR event add and delete, Schools add and rename, Diagnostics, Settings, Outreach, Me, both sign-out paths, Ranks, a reward request, and viewport overflow with a simulated Apps Script bridge. It also signs in, navigates, and signs out through the original default page at desktop and phone widths. It does not write to Google Sheets. `npm run check` embeds the Vite IIFE into the candidate HTML; `react_build.test.cjs` fails if that generated file is stale.
 
 ## Live release and rollback
 
