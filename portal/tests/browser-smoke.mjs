@@ -40,22 +40,54 @@ try {
           leadBoard: [{ school: 'School A', lead: 'Campus Lead', checkedIn: true, reminderSent: false,
             contacted: 1, help: 1, joinChecks: 0, attendance: 2, note: true }],
           rewardPending: [{ id: 'reward-request-1', name: 'Notebook', cost: 10, email: 'mina@example.com', school: 'School A', when: 'Today' }],
-          scholarChoices: { schools: ['School A'] } },
+          scholarChoices: { schools: ['School A'], programs: ['BS Biology'], scholarships: ['RA 7687'] },
+          memberCheckins: true, dataQuality: { count: 1, issues: ['Missing program for Mina'] },
+          autoApprove: false, scholars: [
+            { row: 2, name: 'Mina Member', email: 'mina@example.com', school: 'School A', status: 'Active',
+              program: 'BS Biology', awarded: '2024', yearLevel: '2nd Year', scholarship: 'RA 7687',
+              contact: 'mina@example.com', campus: 'Main', hometown: 'Davao', role: 'Member', otherEmails: '',
+              checkin: 'Submitted', verified: true, needsHelp: false },
+            { row: 3, name: 'Theo Scholar', email: 'theo@example.com', school: 'School A', status: 'Suspended',
+              program: 'BS Biology', awarded: '2023', yearLevel: '3rd Year', scholarship: 'RA 7687',
+              contact: 'theo@example.com', campus: 'Main', hometown: 'Davao', role: 'Member', otherEmails: '',
+              checkin: 'Pending', verified: false, needsHelp: true }
+          ], joins: [{ row: 7, name: 'Ana New', email: 'ana@example.com', school: 'School A', schoolLabel: 'School A',
+            typed: false, elig: 'Eligible', program: 'BS Biology', year: '1st Year', awarded: '2026', kind: 'RA 7687',
+            hometown: 'Davao', when: 'Today', campus: 'Main', why: '', old: '', note: '', status: 'Pending', rrNote: '',
+            plan: 'Review the request.' }],
+          joinHistory: [{ row: 6, name: 'Old Member', email: 'old@example.com', school: 'School A', schoolLabel: 'School A',
+            status: 'Added', program: 'BS Biology', when: 'Yesterday' }], joinHistoryTotal: { Approved: 2, Declined: 0 } },
         lead: [], ranks: [], cals: [], calendarEvents: [], region: 'XI', version: 'browser-test'
       };
       window.__calls = [];
       const today = new Date().toISOString().slice(0, 10);
       const response = (name, args) => {
         if (name === 'webAdminAction') {
+          if (args[1] === 'scholar-update' && !args[2].name) return { ok: false, msg: 'Name is required.' };
           if (args[1] === 'attention-done') data.admin.attnDone.push(args[2].key);
           if (args[1] === 'reward-decide') data.admin.rewardPending = data.admin.rewardPending.filter(item => item.id !== args[2].id);
+          if (args[1] === 'scholar-status') data.admin.scholars.find(item => item.row === args[2].row).status = args[2].status;
+          if (args[1] === 'scholar-update') Object.assign(data.admin.scholars.find(item => item.row === args[2].row), args[2]);
+          if (args[1] === 'auto-approve') data.admin.autoApprove = args[2] === 'on';
+          if (['join-add', 'join-decline'].includes(args[1])) {
+            const item = data.admin.joins.find(join => join.row === args[2].row);
+            data.admin.joins = data.admin.joins.filter(join => join.row !== args[2].row);
+            data.admin.joinHistory.unshift({ ...item, status: args[1] === 'join-add' ? 'Added' : 'Declined' });
+            data.admin.joinHistoryTotal[args[1] === 'join-add' ? 'Approved' : 'Declined']++;
+          }
           return { ok: true, msg: 'Saved.' };
         }
         return ({
         webStart: { ok: true, mode: 'password' },
         webPasswordSignIn: { ok: true, token: 'smoke-token' },
         webLoad: data,
-        webAdminPage: args[1] === 'diagnostics' ? { ok: true, diagnostics: [['⚠', 'Calendar sync', 'Check the event calendar.']] }
+        webJoinHistory: { ok: true, rows: [{ row: 5, name: 'Earlier Member', email: 'earlier@example.com',
+          school: 'School A', schoolLabel: 'School A', status: 'Added', program: 'BS Biology', when: 'Last week' }],
+          total: data.admin.joinHistoryTotal.Approved },
+        webAdminPage: args[1] === 'scholars' ? { ok: true, scholars: data.admin.scholars,
+          joins: data.admin.joins, joinHistory: data.admin.joinHistory, joinHistoryTotal: data.admin.joinHistoryTotal,
+          dataQuality: data.admin.dataQuality } :
+          args[1] === 'diagnostics' ? { ok: true, diagnostics: [['⚠', 'Calendar sync', 'Check the event calendar.']] }
           : args[1] === 'outreach' ? { ok: true, outreach: [], outreachChannels: ['Email'], outreachOutcomes: ['Reached'] }
           : args[1] === 'schools' ? { ok: true, schoolInfoHeaders: ['Website'], schoolRecords: [
             { row: 2, name: 'School A', province: 'Davao del Sur', lead: 'Campus Lead', inactive: false, info: ['https://example.org'] }
@@ -118,6 +150,40 @@ try {
     await page.locator('#app').getByRole('textbox', { name: 'Password reset email' }).fill('mina@example.com');
     await page.locator('#app').getByRole('button', { name: 'Reset', exact: true }).click();
     await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'resetpw' && call.args[2] === 'mina@example.com'));
+    const scholarsTab = viewport.width < 600 ? '#nav2 [data-t="scholars"]' : '#nav [data-t="scholars"]';
+    await page.locator(scholarsTab).click();
+    await page.locator('#app .rrroster').waitFor();
+    assert.match(await page.locator('#app .joins').innerText(), /Ana New/);
+    await page.locator('#rrsearch').fill('Theo');
+    assert.equal(await page.locator('#app .rrsch').count(), 1);
+    assert.match(await page.locator('#app .rrsch').innerText(), /Theo Scholar/);
+    await page.locator('#rrsearch').fill('');
+    await page.locator('#app .rrsch').filter({ hasText: 'Mina Member' }).getByRole('button', { name: 'Edit' }).click();
+    await page.locator('#se-form').waitFor();
+    await page.locator('#se-name').fill('');
+    await page.locator('#se-form').getByRole('button', { name: 'Save changes' }).click();
+    assert.match(await page.locator('#se-error').innerText(), /Name is required/);
+    await page.locator('#se-name').fill('Mina Updated');
+    await page.locator('#se-form').getByRole('button', { name: 'Save changes' }).click();
+    await page.locator('#se-form').waitFor({ state: 'detached' });
+    await page.locator('#app .rrroster').getByText('Mina Updated').waitFor();
+    await page.locator('#app .rrsch').filter({ hasText: 'Theo Scholar' }).getByRole('button', { name: 'Reactivate' }).click();
+    await page.getByRole('dialog', { name: 'Reactivate scholar?' }).getByRole('button', { name: 'Reactivate scholar' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'scholar-status' && call.args[2].status === 'Active'));
+    await page.locator('#app .joinitem').getByRole('button', { name: 'Ask for details' }).click();
+    await page.locator('#app .joinitem').getByRole('textbox', { name: 'Question for Ana New' }).fill('Which campus?');
+    await page.locator('#app .joinitem').getByRole('button', { name: 'Send' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'join-clarify' && call.args[2].note === 'Which campus?'));
+    await page.locator('#app .joinitem').getByRole('button', { name: 'Approve' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'join-add' && call.args[2].row === 7));
+    await page.locator('#app .joinempty').waitFor();
+    await page.locator('#app .jhistory').getByRole('button', { name: 'Show more' }).click();
+    await page.locator('#app .jhistory').getByText('Earlier Member').waitFor();
+    assert.ok(await page.evaluate(() => window.__calls.some(call => call.name === 'webJoinHistory' && call.args[1] === 'Approved')));
+    await page.locator('#app .aaswitch').click();
+    await page.getByRole('dialog', { name: 'Turn on auto-approve?' }).getByRole('button', { name: 'Confirm' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'auto-approve' && call.args[2] === 'on'));
+    await page.locator('#app .aaswitch[aria-pressed="true"]').waitFor();
     const eventsTab = viewport.width < 600 ? '#nav2 [data-t="events"]' : '#nav [data-t="events"]';
     await page.locator(eventsTab).click();
     await page.locator('#app .startcal').waitFor();

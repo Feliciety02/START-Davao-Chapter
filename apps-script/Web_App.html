@@ -2517,8 +2517,38 @@ function renderOverviewReact(d) {
   }, function() { load(true); }, function(message, tone) { banner(message, tone); }, startCheckin);
   ready(); if (role) roleChipWire();
 }
+function renderScholarsReact(d) {
+  var a = d.admin, role = S.token && S.data ? roleChip() : '';
+  var joins = function(list) { return (list || []).map(function(j) { return {
+    row:Number(j.row) || 0, name:String(j.name || ''), email:String(j.email || ''), school:String(j.school || ''),
+    schoolLabel:String(j.schoolLabel || ''), typed:!!j.typed, elig:String(j.elig || ''), program:String(j.program || ''),
+    year:String(j.year || ''), awarded:String(j.awarded || ''), kind:String(j.kind || ''), hometown:String(j.hometown || ''),
+    when:String(j.when || ''), campus:String(j.campus || ''), why:String(j.why || ''), old:String(j.old || ''),
+    note:String(j.note || ''), status:String(j.status || ''), rrNote:String(j.rrNote || ''), plan:String(j.plan || ''),
+    leadCheck:j.leadCheck, badgeHtml:schoolBadge(j.typed ? '' : (j.school || j.schoolLabel), 30)
+  }; }); };
+  window.START_REACT_RENDERER.renderScholars({
+    token:S.token, roleChipHtml:role, lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs),
+    dataQuality:{ count:Number(a.dataQuality && a.dataQuality.count) || 0,
+      issues:a.dataQuality && a.dataQuality.issues || [] },
+    joins:joins(a.joins), autoApprove:!!a.autoApprove,
+    scholars:(a.scholars || []).map(function(p) { return {
+      row:Number(p.row) || 0, name:String(p.name || ''), email:String(p.email || ''), school:String(p.school || ''),
+      status:String(p.status || ''), program:String(p.program || ''), awarded:String(p.awarded || ''),
+      yearLevel:String(p.yearLevel || ''), scholarship:String(p.scholarship || ''), contact:String(p.contact || ''),
+      campus:String(p.campus || ''), hometown:String(p.hometown || ''), role:String(p.role || ''),
+      otherEmails:String(p.otherEmails || ''), checkin:String(p.checkin || ''), verified:!!p.verified,
+      needsHelp:!!p.needsHelp, badgeHtml:schoolBadge(p.school, 40)
+    }; }),
+    memberCheckins:!!a.memberCheckins,
+    choices:a.scholarChoices || { schools:[], programs:[], scholarships:[] },
+    joinHistory:joins(a.joinHistory), joinHistoryTotal:a.joinHistoryTotal || { Approved:0, Declined:0 }
+  }, function(message) { refreshAdminPage('scholars', message); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
+  var scholarsReactRendered = false;
   // Use the same destinations in the phone dock, ordered for each role.
   var pref = barPref(d);
   var bar = v.filter(function (x) { return pref.indexOf(x.id) !== -1; }).sort(function (a, c) { return pref.indexOf(a.id) - pref.indexOf(c.id); }).slice(0, 5);
@@ -2578,6 +2608,9 @@ function draw() {
     } else if (S.tab === 'admin' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderOverview) {
       try { renderOverviewReact(d); }
       catch (e) { console.error('START React overview failed; using the HTML view.', e); app(adminView(d)); }
+    } else if (S.tab === 'scholars' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderScholars) {
+      try { renderScholarsReact(d); scholarsReactRendered = true; }
+      catch (e) { console.error('START React scholars failed; using the HTML view.', e); app(rrScholarsView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {
@@ -2632,13 +2665,13 @@ function draw() {
     if (status === 'Suspended') askSure('Suspend scholar?', 'This ends their active logins and prevents access until reactivated. Their records and check-ins are kept.', finish, 'Suspend scholar');
     else askSure('Reactivate scholar?', 'This restores access. The scholar can sign in again.', finish, 'Reactivate scholar');
   }; });
-  var rrSearch = $('rrsearch'); if (rrSearch) { rrSearch.oninput = function () { ROSTER_UI.search = rrSearch.value; rrFilter(); }; }
+  var rrSearch = scholarsReactRendered ? null : $('rrsearch'); if (rrSearch) { rrSearch.oninput = function () { ROSTER_UI.search = rrSearch.value; rrFilter(); }; }
   [].forEach.call(document.querySelectorAll('[data-rrfilter]'), function (b) { b.onclick = function () {
     ROSTER_UI.status = b.getAttribute('data-rrfilter');
     [].forEach.call(document.querySelectorAll('[data-rrfilter]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); rrFilter();
   }; });
-  if ($('rrschool')) $('rrschool').onchange = function () { ROSTER_UI.school = this.value; rrFilter(); };
-  if ($('rrcheckin')) $('rrcheckin').onchange = function () { ROSTER_UI.checkin = this.value; rrFilter(); };
+  if (!scholarsReactRendered && $('rrschool')) $('rrschool').onchange = function () { ROSTER_UI.school = this.value; rrFilter(); };
+  if (!scholarsReactRendered && $('rrcheckin')) $('rrcheckin').onchange = function () { ROSTER_UI.checkin = this.value; rrFilter(); };
   [].forEach.call(document.querySelectorAll('[data-scholar-edit]'), function (b) {
     b.onclick = function () { openScholarEditor(Number(b.getAttribute('data-scholar-edit'))); };
   });
