@@ -1,2 +1,4 @@
 apps-script/.clasp.json
 .clasprc.json
+portal/node_modules/
+portal/dist/

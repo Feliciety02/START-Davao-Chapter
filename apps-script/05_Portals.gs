@@ -780,7 +780,11 @@ function doGet(e) {
   boot.appOrigin = inApp ? app : '';
   boot.version = CODE_VERSION;
   // Keep Web_App.html valid JavaScript in local editors. Escape '<' so a setting cannot close the script tag.
-  const raw = HtmlService.createTemplateFromFile('Web_App').getRawContent();
+  let raw;
+  if (e && e.parameter && e.parameter.ui === 'react') {
+    try { raw = HtmlService.createTemplateFromFile('Web_App_React').getRawContent(); }
+    catch (err) { Logger.log('React portal unavailable: ' + err.message); raw = HtmlService.createTemplateFromFile('Web_App').getRawContent(); }
+  } else raw = HtmlService.createTemplateFromFile('Web_App').getRawContent();
   const marker = '"__START_BOOT__"';
   if (raw.indexOf(marker) === -1) throw new Error('Web_App bootstrap marker is missing.');
   const json = JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');

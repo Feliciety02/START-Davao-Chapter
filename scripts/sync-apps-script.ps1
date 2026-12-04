@@ -8,6 +8,9 @@ $baseCommit = (Get-Content -LiteralPath (Join-Path $source 'DEPLOYED_BASE') -Raw
 if ($baseCommit -notmatch '^[0-9a-f]{40}$') { throw 'apps-script/DEPLOYED_BASE must contain a Git commit hash.' }
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js is required for the release checks.' }
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw 'npm is required to build the React portal.' }
+& npm --prefix (Join-Path $repo 'portal') run check
+if ($LASTEXITCODE -ne 0) { throw 'React portal build failed. Nothing was synced.' }
 $testFiles = @(Get-ChildItem -LiteralPath $tests -Filter '*.test.cjs' -File | ForEach-Object { $_.FullName })
 & node --test @testFiles
 if ($LASTEXITCODE -ne 0) { throw 'Local tests failed. Nothing was synced.' }

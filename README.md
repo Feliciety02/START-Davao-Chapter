@@ -95,6 +95,7 @@ START is a web app. This repository does not contain an Android APK or an iOS Ap
 | Installable app | [index.html](index.html) · [config.js](config.js) | Loading, region selection, offline check-in, and the region website frame |
 | Install assets | [manifest.webmanifest](manifest.webmanifest) · [sw.js](sw.js) · [icons/](icons/) | App identity, service worker cache, and generated icons |
 | Tracker website and backend | [apps-script/](apps-script/) | Portal UI, registration, check-ins, roles, events, email, and spreadsheet setup |
+| React portal candidate | [portal/](portal/) | TypeScript/Vite build served by Apps Script only with `?ui=react` |
 | Local checks | [apps-script/tests/](apps-script/tests/) | Node tests for portal and tracker behavior |
 | Screenshots | [phone capture archive](docs/screenshots/portal-2026-11-16/README.md) · [app shell states](docs/screenshots/) | Installed app screens and shell states |
 

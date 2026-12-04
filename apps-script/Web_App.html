@@ -1762,7 +1762,14 @@ function call(fn) {
   });
 }
 function $(id) { return document.getElementById(id); }
-function app(html) { var rc = S.token && S.data ? roleChip() : ''; $('app').innerHTML = rc + html; ready(); if (rc) roleChipWire(); }
+function app(html) {
+  var rc = S.token && S.data ? roleChip() : '', markup = rc + html;
+  if (window.START_REACT_RENDERER) {
+    try { window.START_REACT_RENDERER.render(markup); }
+    catch (e) { console.error('START React render failed; using the HTML view.', e); window.START_REACT_RENDERER = null; $('app').innerHTML = markup; }
+  } else $('app').innerHTML = markup;
+  ready(); if (rc) roleChipWire();
+}
 function initials(s) { return String(s || '').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
 function emo(t) { var m = String(t || '').match(/^(\S+)\s+(.*)$/); return m && !/[A-Za-z0-9]/.test(m[1]) ? [m[1], m[2]] : ['', String(t || '')]; }
 
