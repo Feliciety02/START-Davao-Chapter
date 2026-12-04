@@ -4372,6 +4372,21 @@ function startCheckin() {
   if (S.data && S.data.member && S.data.member.done) { banner('Your check-in is already submitted and cannot be edited.'); return; }
   var spec = S.data && S.data.member && S.data.member.checkin;
   if (!spec) return;
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.openCheckin && !spec.mini) {
+    var completed = false;
+    try {
+      window.START_REACT_RENDERER.openCheckin({ token: S.token, spec: spec, logoHtml: startLogo(30),
+        practiceName: testing() ? (S.viewAs.memberName || 'the member') : '',
+        previousXp: S.data.member.game && S.data.member.game.xp },
+        function () { S.later = true; if (completed) { S.tab = 'home'; draw(); } },
+        function (member, already) {
+          if (member) { S.data.member = member; completed = true; snapSave(S.data); }
+          else load(true).then(function () { banner(already ? 'Your check-in was already submitted.' : 'Your check-in was saved. Thank you!', 'ok'); });
+        }, keepPending, signOut,
+        function () { banner('Test check-in finished: every step worked. Nothing was saved for ' + (S.viewAs.memberName || 'the member') + '.', 'ok'); });
+      return;
+    } catch (e) { console.error('START React check-in failed; using the HTML flow.', e); }
+  }
   var prevGame = S.data.member.game;
   CK = { spec: spec, i: 0, a: {}, prev: prevGame, g: spec.mini ? miniStart(spec.mini) : null,
          steps: spec.q.concat(spec.mini ? [{ k: 'mini', type: 'mini' }] : []).concat([{ k: 'consent', type: 'consent' }]) };

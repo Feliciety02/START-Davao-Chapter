@@ -18,6 +18,7 @@ import { LeadPage, type LeadData } from './LeadPage';
 import { JourneyPage, type JourneyData } from './JourneyPage';
 import { PasswordDialog } from './PasswordDialog';
 import { AuthPage, type AuthData } from './AuthPage';
+import { CheckinDialog, type CheckinOptions } from './CheckinDialog';
 
 export interface Destination {
   id: string;
@@ -47,6 +48,9 @@ type Renderer = {
   openEventEditor(options: EventEditorOptions, onSaved: (message: string) => void): void;
   openPassword(token: string, onToken: (token: string) => void, onSignedOut: () => void): void;
   renderAuth(data: AuthData, onAuthenticated: (token: string) => void, onRememberEmail: (email: string) => void): void;
+  openCheckin(options: CheckinOptions, onClose: () => void, onSuccess: (member?: Record<string, unknown>, already?: boolean) => void,
+    onOffline: (answers: Record<string, unknown>) => boolean, onSignedOut: () => void, onPracticeDone: () => void): void;
+  closeCheckin(): void;
 };
 
 declare global {
@@ -68,6 +72,8 @@ let eventRoot: Root | null = null;
 let eventHost: HTMLElement | null = null;
 let passwordRoot: Root | null = null;
 let passwordHost: HTMLElement | null = null;
+let checkinRoot: Root | null = null;
+let checkinHost: HTMLElement | null = null;
 
 function closeRewards() {
   rewardRoot?.unmount();
@@ -86,6 +92,12 @@ function closePassword() {
   passwordHost?.remove();
   passwordRoot = null;
   passwordHost = null;
+}
+function closeCheckin() {
+  checkinRoot?.unmount();
+  checkinHost?.remove();
+  checkinRoot = null;
+  checkinHost = null;
 }
 
 function PortalPage({ markup }: { markup: string }) {
@@ -187,6 +199,18 @@ window.START_REACT_RENDERER = {
       bottomRoot.render(null);
     });
   },
+  openCheckin(options, onClose, onSuccess, onOffline, onSignedOut, onPracticeDone) {
+    if (checkinRoot) return;
+    checkinHost = document.createElement('div');
+    document.body.appendChild(checkinHost);
+    checkinRoot = createRoot(checkinHost);
+    checkinRoot.render(<CheckinDialog options={options}
+      onClose={() => queueMicrotask(() => { closeCheckin(); onClose(); })}
+      onSuccess={onSuccess} onOffline={onOffline}
+      onSignedOut={() => queueMicrotask(() => { closeCheckin(); onSignedOut(); })}
+      onPracticeDone={onPracticeDone} />);
+  },
+  closeCheckin() { queueMicrotask(closeCheckin); },
   openRewards(token, onNotice) {
     if (rewardRoot) return;
     rewardHost = document.createElement('div');
