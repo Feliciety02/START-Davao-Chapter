@@ -60,7 +60,7 @@ try {
         lead: [], ranks: [], cals: [], calendarEvents: [], region: 'XI', version: 'browser-test'
       };
       window.__calls = [];
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
       const response = (name, args) => {
         if (name === 'webAdminAction') {
           if (args[1] === 'scholar-update' && !args[2].name) return { ok: false, msg: 'Name is required.' };

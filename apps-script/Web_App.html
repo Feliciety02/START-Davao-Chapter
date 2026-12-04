@@ -2576,6 +2576,26 @@ function renderLeadReact(d) {
   }, function(i) { S.school = i; draw(); }, function(action, payload) { return leadAct(action, payload); }, startCheckin);
   ready(); if (role) roleChipWire();
 }
+function renderJourneyReact(d) {
+  var g = d.member && d.member.game, role = S.token && S.data ? roleChip() : '';
+  window.START_REACT_RENDERER.renderJourney({
+    token:S.token, asEmail:vaMember(), roleChipHtml:role,
+    lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs),
+    game:g ? { xp:Number(g.xp) || 0, streak:Number(g.streak) || 0, dayStreak:Number(g.dayStreak) || 0,
+      level:{ n:Number(g.level.n) || 0, title:String(g.level.title || ''), from:Number(g.level.from) || 0,
+        to:Number(g.level.to) || 0, next:String(g.level.next || '') },
+      saver:g.saver || { available:false, used:false }, allCards:Number(g.allCards) || 0, nCards:Number(g.nCards) || 0,
+      days:(g.days || []).map(function(x) { var k = x.kind === 'checkin' ? 'checkin' : (x.game || 'game');
+        return { key:String(x.key || ''), label:String(x.label || ''), date:String(x.date || ''), kind:String(x.kind || ''),
+          gameName:String((GAME_INFO[k] || GAME_INFO.game)[0]), state:String(x.state || 'locked'),
+          today:!!x.today, caught:!!x.caught, stars:Number(x.stars) || 0, xp:Number(x.xp) || 0, max:Number(x.max) || 0,
+          iconHtml:gameIcon(k, 64), logoHtml:x.today ? startLogo(46) : '' }; }) } : undefined,
+    icons:{ flame:ico('flame', 30), shield:ico('shield', 18), star:ico('star', 20) }, emptyLogoHtml:startLogo(60)
+  }, startCheckin, function(day) { openDaily(day); }, showRewards, showPointsHelp, function() {
+    S.tab = 'home'; keep('start_tab', S.tab); draw(); window.scrollTo(0, 0);
+  });
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   var scholarsReactRendered = false;
@@ -2644,6 +2664,9 @@ function draw() {
     } else if (S.tab === 'lead' && d.lead && d.lead.length && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderLead) {
       try { renderLeadReact(d); }
       catch (e) { console.error('START React Campus Lead failed; using the HTML view.', e); app(leadView(d)); }
+    } else if (S.tab === 'journey' && d.member && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderJourney) {
+      try { renderJourneyReact(d); }
+      catch (e) { console.error('START React journey failed; using the HTML view.', e); app(journeyView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {
