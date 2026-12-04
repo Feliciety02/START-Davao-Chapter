@@ -2546,6 +2546,36 @@ function renderScholarsReact(d) {
   }, function(message) { refreshAdminPage('scholars', message); }, startCheckin);
   ready(); if (role) roleChipWire();
 }
+function renderLeadReact(d) {
+  var list = d.lead, index = Math.min(S.school, list.length - 1), s = list[index], role = S.token && S.data ? roleChip() : '';
+  STAMP = s.school;
+  window.START_REACT_RENDERER.renderLead({
+    schools:list.map(function(x) { return { school:String(x.school || ''), badgeHtml:schoolBadge(x.school, 22) }; }),
+    selected:index, roleChipHtml:role, practice:testing(),
+    lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs),
+    memberCanCheckIn:!!(d.member && d.member.checkin),
+    school:{
+      school:String(s.school || ''), badgeHtml:schoolBadge(s.school, 22), heroBadgeHtml:schoolBadge(s.school, 44),
+      done:!!s.done, due:String(s.due || ''), streak:Number(s.streak) || 0, active:Number(s.active) || 0,
+      answers:!!s.answers, answered:Number(s.answered) || 0, members:Number(s.members) || 0, link:String(s.link || ''),
+      todo:(s.todo || []).map(function(t) { return { key:t.key, tone:String(t.tone || 'grey'), text:String(t.text || ''),
+        copy:t.copy ? String(t.copy) : undefined, last:!!t.last }; }),
+      cols:s.cols || [], rows:(s.rows || []).map(function(r) { return { cells:(r.cells || []).map(function(c) { return noEmoji(c); }),
+        tone:String(r.tone || ''), me:!!r.me, email:String(r.email || ''), account:String(r.account || ''),
+        contacted:String(r.contacted || '') }; }),
+      joins:(s.joins || []).map(function(j) { return { row:Number(j.row) || 0, name:String(j.name || ''),
+        program:String(j.program || ''), year:String(j.year || ''), awarded:String(j.awarded || ''),
+        when:String(j.when || ''), check:j.check }; }),
+      attend:(s.attend || []).map(function(e) { return { title:String(e.title || ''), when:String(e.when || ''),
+        date:String(e.date || ''), present:e.present || [] }; }),
+      note:s.note ? { text:String(s.note.text || ''), when:String(s.note.when || '') } : undefined,
+      weekly:(s.weekly || []).map(function(w) { return { label:String(w.label || ''), rate:Number(w.rate) || 0,
+        answered:Number(w.answered) || 0, members:Number(w.members) || 0, now:!!w.now, estimated:!!w.estimated }; })
+    },
+    icons:{ flame:ico('flame', 24), user:ico('user', 24), check:ico('check', 24), clock:ico('clock', 24) }
+  }, function(i) { S.school = i; draw(); }, function(action, payload) { return leadAct(action, payload); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   var scholarsReactRendered = false;
@@ -2611,6 +2641,9 @@ function draw() {
     } else if (S.tab === 'scholars' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderScholars) {
       try { renderScholarsReact(d); scholarsReactRendered = true; }
       catch (e) { console.error('START React scholars failed; using the HTML view.', e); app(rrScholarsView(d)); }
+    } else if (S.tab === 'lead' && d.lead && d.lead.length && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderLead) {
+      try { renderLeadReact(d); }
+      catch (e) { console.error('START React Campus Lead failed; using the HTML view.', e); app(leadView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {

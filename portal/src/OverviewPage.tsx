@@ -26,7 +26,7 @@ type Decision = { title: string; detail: string; label: string; action: 'reward-
 function Icon({ html }: { html: string }) { return <span dangerouslySetInnerHTML={{ __html: html }} />; }
 function clampRate(value: number) { return Math.max(0, Math.min(100, Number(value) || 0)); }
 
-function WeeklyChart({ weeks }: { weeks: OverviewData['weekly'] }) {
+export function WeeklyChart({ weeks, title = 'Weekly check-in rate · region' }: { weeks: OverviewData['weekly']; title?: string }) {
   if (weeks.length < 2) return null;
   const list = weeks.map(week => ({ ...week, rate: clampRate(week.rate) }));
   const W = 640, H = 220, L = 34, R = 18, T = 26, B = 34;
@@ -41,7 +41,7 @@ function WeeklyChart({ weeks }: { weeks: OverviewData['weekly'] }) {
   const average = Math.round(completed.reduce((sum, week) => sum + week.rate, 0) / Math.max(1, completed.length));
   const best = Math.max(...completed.map(week => week.rate));
   const diff = before ? finished.rate - before.rate : 0;
-  return <div className="card wkc"><h2>Weekly check-in rate · region</h2>
+  return <div className="card wkc"><h2>{title}</h2>
     <div className="wkhead"><div className="wkbig">{current.rate}<small>%</small></div><div>
       <b>{current.now ? 'This week so far' : 'Last week'}</b><span>{current.answered} of {current.members} members answered</span></div>
       {before && <span className={`wkdiff ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}`}>

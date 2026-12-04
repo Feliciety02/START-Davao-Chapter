@@ -14,6 +14,7 @@ import { HomePage, type HomePageData } from './HomePage';
 import { SchoolsPage, type SchoolsData } from './SchoolsPage';
 import { OverviewPage, type OverviewData } from './OverviewPage';
 import { ScholarsPage, type ScholarsData } from './ScholarsPage';
+import { LeadPage, type LeadData } from './LeadPage';
 
 export interface Destination {
   id: string;
@@ -34,6 +35,7 @@ type Renderer = {
   renderSchools(data: SchoolsData, onSaved: (message: string) => void, onCheckIn: () => void): void;
   renderOverview(data: OverviewData, onRefresh: () => void, onNotice: (message: string, tone: 'ok' | 'warn') => void, onCheckIn: () => void): void;
   renderScholars(data: ScholarsData, onRefresh: (message: string) => void, onCheckIn: () => void): void;
+  renderLead(data: LeadData, onSelect: (index: number) => void, onAction: (action: string, payload: Record<string, unknown>) => Promise<void>, onCheckIn: () => void): void;
   renderNavigation(items: Destination[], active: string, bottomIds: string[], navigate: (id: string) => void): void;
   clearNavigation(): void;
   openRewards(token: string, onNotice: (message: string, tone: 'ok' | 'warn') => void): void;
@@ -141,6 +143,10 @@ window.START_REACT_RENDERER = {
   renderScholars(data, onRefresh, onCheckIn) {
     host.dataset.renderer = 'react';
     flushSync(() => root.render(<ScholarsPage data={data} onRefresh={onRefresh} onCheckIn={onCheckIn} />));
+  },
+  renderLead(data, onSelect, onAction, onCheckIn) {
+    host.dataset.renderer = 'react';
+    flushSync(() => root.render(<LeadPage key={data.school.school} data={data} onSelect={onSelect} onAction={onAction} onCheckIn={onCheckIn} />));
   },
   renderNavigation(items, active, bottomIds, navigate) {
     const bottom = bottomIds.map(id => items.find(item => item.id === id)).filter((item): item is Destination => !!item);

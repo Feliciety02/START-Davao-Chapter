@@ -381,6 +381,80 @@ try {
   await rankContext.close();
   console.log('React Ranks smoke passed at 390px');
 
+  const leadContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const leadPage = await leadContext.newPage();
+  const leadErrors = [];
+  leadPage.on('pageerror', error => leadErrors.push(error.message));
+  await leadPage.addInitScript(() => {
+    localStorage.setItem('start_token', 'lead-token');
+    localStorage.setItem('start_tab', 'lead');
+    const school = { school: 'School A', done: false, due: 'Friday', streak: 2, active: 2,
+      answers: true, answered: 1, members: 2, link: 'https://example.org/check-in',
+      todo: [{ key: 'remind', tone: 'yellow', text: 'One member has not answered.', copy: 'Please check in.' }],
+      cols: ['Name', 'Check-in'], rows: [
+        { cells: ['Mina Member', 'Pending'], tone: 'yellow', me: false, email: 'mina@example.com', account: 'ready', contacted: '' },
+        { cells: ['Theo Scholar', 'Submitted'], tone: 'green', me: false, email: 'theo@example.com', account: 'setup', contacted: '' }
+      ], joins: [{ row: 7, name: 'Ana New', program: 'BS Biology', year: '1st Year', awarded: '2026', when: 'Today' }],
+      attend: [{ title: 'START meetup', when: 'Yesterday', date: '2026-12-03', present: [] }],
+      note: { text: 'Welcome, team!', when: 'Yesterday' },
+      weekly: [{ label: 'Nov 23', rate: 50, answered: 1, members: 2 }, { label: 'Nov 30', rate: 75, answered: 2, members: 3, now: true }] };
+    const second = { ...school, school: 'School B', done: true, todo: [], rows: [], joins: [], attend: [], note: null, weekly: [] };
+    const data = { ok: true, me: { email: 'lead@example.com', first: 'Lena', name: 'Lena Lead' },
+      lead: [school, second], cals: [], ranks: [], region: 'XI' };
+    window.__calls = [];
+    const runner = (success, failure) => new Proxy({}, { get(_target, name) {
+      if (name === 'withSuccessHandler') return handler => runner(handler, failure);
+      if (name === 'withFailureHandler') return handler => runner(success, handler);
+      return (...args) => {
+        window.__calls.push({ name, args });
+        let result = { ok: true };
+        if (name === 'webLoad') result = data;
+        if (name === 'webLeadAction') {
+          const [token, action, payload] = args;
+          const selected = data.lead.find(item => item.school === payload.school);
+          if (action === 'todo-done') selected.todo = selected.todo.filter(item => item.key !== payload.key);
+          if (action === 'contacted') selected.rows.find(row => row.email === payload.email).contacted = 'Today';
+          if (action === 'join-check') selected.joins.find(item => item.row === payload.row).check = { value: payload.value, at: 'Today' };
+          if (action === 'attendance') selected.attend.find(item => item.title === payload.title).present = payload.emails;
+          if (action === 'note') selected.note = payload.text ? { text: payload.text, when: 'Today' } : null;
+          result = { ok: true, msg: 'Saved.', lead: data.lead };
+        }
+        setTimeout(() => success(result), 0);
+      };
+    } });
+    window.google = { script: { run: runner() } };
+  });
+  await leadPage.goto(pathToFileURL(temporary).href);
+  await leadPage.locator('#app .lattend').waitFor();
+  await leadPage.locator('#app .wkchart').waitFor();
+  await leadPage.locator('#app .todo label.tdone').click();
+  await leadPage.waitForFunction(() => window.__calls.some(call => call.name === 'webLeadAction' && call.args[1] === 'todo-done' && call.args[2].key === 'remind'));
+  await leadPage.locator('#app .lcontact').click();
+  await leadPage.waitForFunction(() => window.__calls.some(call => call.name === 'webLeadAction' && call.args[1] === 'contacted' && call.args[2].email === 'mina@example.com'));
+  await leadPage.locator('#app .ljoins').getByRole('button', { name: 'Not from our school' }).click();
+  await leadPage.getByRole('dialog', { name: 'Not from your school?' }).getByRole('button', { name: 'Send' }).click();
+  await leadPage.waitForFunction(() => window.__calls.some(call => call.name === 'webLeadAction' && call.args[1] === 'join-check' && call.args[2].value === 'no'));
+  await leadPage.locator('#app .lattend').getByRole('button', { name: 'Take attendance' }).click();
+  await leadPage.getByRole('dialog', { name: 'Who came?' }).getByLabel('Mina Member').check();
+  await leadPage.getByRole('dialog', { name: 'Who came?' }).getByRole('button', { name: 'Save attendance' }).click();
+  await leadPage.waitForFunction(() => window.__calls.some(call => call.name === 'webLeadAction' && call.args[1] === 'attendance' && call.args[2].emails.includes('mina@example.com')));
+  await leadPage.locator('#app .lnote').fill('Study jam Friday');
+  await leadPage.locator('#app').getByRole('button', { name: 'Post note' }).click();
+  await leadPage.waitForFunction(() => window.__calls.some(call => call.name === 'webLeadAction' && call.args[1] === 'note' && call.args[2].text === 'Study jam Friday'));
+  await leadPage.locator('#app .pick').getByRole('button', { name: /School B/ }).click();
+  await leadPage.locator('#app h1').filter({ hasText: 'School B' }).waitFor();
+  const savedLeadCalls = await leadPage.evaluate(() => window.__calls.filter(call => call.name === 'webLeadAction').length);
+  await leadPage.evaluate(() => { S.viewAs = { role: 'lead', school: 'School A', member: '__test__' }; S.school = 0; draw(); });
+  await leadPage.locator('#app .lnote').fill('Practice note');
+  await leadPage.locator('#app').getByRole('button', { name: 'Post note' }).click();
+  await leadPage.getByText(/Nothing was saved for School A/).waitFor();
+  assert.equal(await leadPage.evaluate(() => window.__calls.filter(call => call.name === 'webLeadAction').length), savedLeadCalls,
+    'Practice Lead action wrote to Apps Script');
+  assert.equal(await leadPage.locator('#app .lnote').inputValue(), 'Study jam Friday', 'Practice note was not reset');
+  assert.deepEqual(leadErrors, [], 'Campus Lead browser errors');
+  await leadContext.close();
+  console.log('React Campus Lead smoke passed at 390px');
+
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const legacyContext = await browser.newContext({ viewport });
     const legacyPage = await legacyContext.newPage();
