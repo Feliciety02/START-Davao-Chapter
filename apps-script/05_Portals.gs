@@ -2010,13 +2010,22 @@ function webDailyMatch(token, sent) {
       const r = sh.getRange(row, 1, 1, DAILY_HEAD.length).getValues()[0];
       if (!dailyPlayable_(key, r)) return { ok: false, msg: 'This brain break has closed.' };
       const game = webMiniFor_(who.email, key, miniProgram_(ss, who.email));
+      const nonce = /^[A-Za-z0-9_-]{8,80}$/.test(String(sent.nonce || '')) ? String(sent.nonce) : '';
+      const marker = String(r[16] || '');
+      if (nonce && marker.indexOf(nonce + ':') === 0 && game.kind === 'memory' && sent.id === r[10] && r[10] === game.id) {
+        const moves = Number(r[11] || 0), found = Number(r[12] || 0), done = r[14] === 'over' || found >= game.pairs;
+        const replay = { ok: true, match: marker === nonce + ':1', moves, found, done, timeUp: r[17] === true,
+          score: done ? memScore_(found, moves)[1] : 0 };
+        if (isCatchupRow_(r) && replay.score) { replay.score = catchupXp_(replay.score); replay.catchup = true; }
+        return replay;
+      }
       if (r[9] || game.kind !== 'memory' || sent.id !== r[10] || r[10] !== game.id || r[14] !== 'memory') return { ok: false, msg: 'This game is over.' };
       const st = { moves: Number(r[11] || 0), found: Number(r[12] || 0), playAt: r[13] instanceof Date ? r[13].getTime() : 0,
                    matched: String(r[15] || '').split(',').filter(x => x !== '').map(Number) };
       if (!(r[8] instanceof Date) || Date.now() - r[8].getTime() > DAILY_GRACE_MIN * 60000) return { ok: true, timeUp: true, done: true, match: false, moves: st.moves, found: st.found };
       const out = memTry_(game, st, Math.floor(Number(sent.a)), Math.floor(Number(sent.b)), Date.now());
       if (!out.ok) return out;
-      sh.getRange(row, 12, 1, 7).setValues([[st.moves, st.found, r[13], st.over ? 'over' : 'memory', st.matched.join(','), out.match, !!out.timeUp]]);
+      sh.getRange(row, 12, 1, 7).setValues([[st.moves, st.found, r[13], st.over ? 'over' : 'memory', st.matched.join(','), nonce ? nonce + ':' + (out.match ? '1' : '0') : out.match, !!out.timeUp]]);
       if (isCatchupRow_(r) && out.score) { out.score = catchupXp_(out.score); out.catchup = true; }
       return out;
     } finally { lock.releaseLock(); }
@@ -2063,9 +2072,12 @@ function webDailyTest(token, op, sent) {
       return cu(miniFeedback_(game, round, correct, st.right, late));
     }
     if (op === 'match') {
-      if (game.kind !== 'memory' || st.state !== 'memory') return { ok: false, msg: 'This game is over.' };
+      if (game.kind !== 'memory') return { ok: false, msg: 'This game is over.' };
+      if (sent.nonce && st.lastMatchRequest === sent.nonce && st.lastMatchReply) return cu(st.lastMatchReply);
+      if (st.state !== 'memory') return { ok: false, msg: 'This game is over.' };
       const out = memTry_(game, st, Math.floor(Number(sent.a)), Math.floor(Number(sent.b)), now);
-      if (out.ok) { if (st.over) st.state = 'over'; save(st); }
+      if (out.ok) { if (sent.nonce) { st.lastMatchRequest = sent.nonce; st.lastMatchReply = out; }
+        if (st.over) st.state = 'over'; save(st); }
       return cu(out);
     }
     if (op === 'next') {

@@ -83,4 +83,22 @@ const finished = c.webDailyFinish('token', { day, id: game.id, picks: ['C', 'F',
 assert.equal(finished.xp, 6, 'XP comes from server recorded results, not supplied answers');
 assert.equal(finished.stars, 2);
 
+const memory = { id: 'memory-abc', kind: 'memory', secs: 80, pairs: 6,
+  cards: Array.from({ length: 12 }, (_, i) => ({ pair: Math.floor(i / 2), icon: `icon-${i}` })) };
+c.webMiniFor_ = () => memory;
+row = [day, 'ana@example.com', 'Ana', 'USeP', 'memory', 'Started', 0, 0,
+  new Date(), '', memory.id, 0, 0, new Date(Date.now() - 1000), 'memory', '', '', false];
+const firstPair = c.webDailyMatch('token', { day, id: memory.id, a: 0, b: 1, nonce: 'pair-request-001' });
+assert.equal(firstPair.match, true);
+assert.equal(firstPair.found, 1);
+const repeatedPair = c.webDailyMatch('token', { day, id: memory.id, a: 0, b: 1, nonce: 'pair-request-001' });
+assert.equal(repeatedPair.match, true);
+assert.equal(repeatedPair.found, 1);
+assert.equal(row[11], 1, 'retrying a matched pair does not add a move');
+const mismatch = c.webDailyMatch('token', { day, id: memory.id, a: 2, b: 4, nonce: 'pair-request-002' });
+assert.equal(mismatch.match, false);
+const repeatedMismatch = c.webDailyMatch('token', { day, id: memory.id, a: 2, b: 4, nonce: 'pair-request-002' });
+assert.equal(repeatedMismatch.match, false);
+assert.equal(row[11], 2, 'retrying a mismatch does not add a move');
+
 console.log('Daily game answer secrecy and server timer checks passed');
