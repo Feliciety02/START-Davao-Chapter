@@ -5,7 +5,7 @@ The code version is `CODE_VERSION` in `00_Config.gs`. The sign-in screen and **M
 ## Check and sync the bound project
 
 1. Update `CODE_VERSION` for a new release. Run `node --test apps-script/tests/*.test.cjs` from the repository root. Commit the source before recording the new deployed base.
-   When the React candidate is included, first run `npm ci --prefix portal` and `npm --prefix portal run check`. The sync script rebuilds it before staging.
+   When the React candidate is included, first run `npm ci --prefix portal`, `npm --prefix portal run check`, and `npm --prefix portal run browser:smoke`. The sync script rebuilds it before staging. The browser test uses a simulated Apps Script bridge; live role and data checks remain mandatory.
 2. Install [Google clasp](https://developers.google.com/apps-script/guides/clasp), enable the Apps Script API, and sign in with an account that can edit the bound project.
 3. In the Apps Script editor, find the **Script ID** under **Project Settings → IDs**. In PowerShell, set `$env:START_SCRIPT_ID` to that ID for this session.
 4. Run `powershell -ExecutionPolicy Bypass -File .\scripts\sync-apps-script.ps1` from the repository root. This pulls the live project into a temporary staging folder, overlays the local source, and prints the folder path. Review the staged files. If live source differs from the commit in `DEPLOYED_BASE`, the script also saves a `.live` backup and stops a push until those changes are merged.

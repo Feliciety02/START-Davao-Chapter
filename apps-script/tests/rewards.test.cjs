@@ -60,5 +60,12 @@ assert.equal(context.rewardState_(ss, who.email).available, 30, 'approval spends
 assert.equal(context.rewardDecide_(ss, pending[0].id, 'Approved').ok, false, 'cannot approve twice');
 earned = 50;
 assert.equal(context.rewardState_(ss, who.email).available, 0);
+who.member = null;
+assert.equal(context.webRewards('token').ok, false, 'non-scholars cannot see reward data');
+assert.equal(context.webRewardRequest('token', '2').ok, false, 'non-scholars cannot request rewards');
+who.member = { primary: 'scholar@example.com', school: 'AdDU' };
+who.suspended = true;
+assert.equal(context.webRewards('token').ok, false, 'suspended scholars cannot see reward data');
+assert.equal(context.webRewardRequest('token', '2').ok, false, 'suspended scholars cannot request rewards');
 assert.match(source, /if \(!who\.admin \|\| who\.suspended\)/, 'admin RPC guards decisions');
 console.log('Reward reservation and approval checks passed');

@@ -676,6 +676,12 @@
   .qamsg { margin-top: 10px; font-size: 13.5px; font-weight: 600; color: var(--blue-d); }
   .sure { background: #fff; border-radius: 28px; padding: 28px 26px 22px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 16px 40px rgba(18,32,58,.25); }
   .sure .start-logo { margin: 0 auto 6px; } .sure h2 { margin: 6px 0; font-size: 21px; }
+  .reward-dialog { max-width:520px; max-height:85vh; overflow:auto; text-align:left; }
+  .reward-catalog { list-style:none; padding:0; }
+  .reward-catalog li { padding:12px 0; border-bottom:1px solid #D6E4F5; }
+  .reward-catalog .pillbtn { display:block; margin-top:8px; }
+  .reward-confirm { margin:16px 0; padding:14px; background:var(--soft); border-radius:16px; }
+  .reward-confirm .actions { justify-content:flex-start; }
   .xpgain { display: inline-block; margin: 8px 6px 0; background: #fff; color: var(--blue-d); border-radius: 999px; padding: 4px 14px; font-weight: 800; box-shadow: 0 3px 0 #D6E4F5; animation: pop .5s .5s ease both; }
   .lvup { margin-top: 14px; background: var(--navy); color: #fff; border-radius: 18px; padding: 12px 16px; font-weight: 700; animation: pop .5s .8s ease both; }
   .lvup b { color: var(--sun); }
@@ -1756,9 +1762,13 @@ function call(fn) {
       if (window.console && console.info) console.info('START ' + fn + ': ' + ms + ' ms, ' + bytes + ' bytes' + (failed ? ' (failed)' : ''));
       (failed ? bad : ok)(result);
     };
-    var r = google.script.run.withSuccessHandler(function(x) { done(x, false); })
-      .withFailureHandler(function(e) { done(e, true); });
-    r[fn].apply(r, args);
+    if (window.START_REACT_API) {
+      window.START_REACT_API.invoke(fn, args).then(function(x) { done(x, false); }, function(e) { done(e, true); });
+    } else {
+      var r = google.script.run.withSuccessHandler(function(x) { done(x, false); })
+        .withFailureHandler(function(e) { done(e, true); });
+      r[fn].apply(r, args);
+    }
   });
 }
 function $(id) { return document.getElementById(id); }
@@ -1782,7 +1792,11 @@ var AUTH = { step: 'choose', mode: '', purpose: 'new', ticket: '', joinStage: 0,
 function showSignIn(note) {
   AUTH.busy = false; AUTH.mode = 'create'; AUTH.purpose = 'new'; AUTH.ticket = ''; AUTH.readyNeedsSignIn = false; AUTH.setupTo = '';
   if (AUTH.codeTimer) { clearInterval(AUTH.codeTimer); AUTH.codeTimer = null; }
-  S.data = null; $('acct').style.display = 'none'; $('nav').innerHTML = ''; $('nav2').innerHTML = '';
+  S.data = null; $('acct').style.display = 'none';
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.clearNavigation) {
+    try { window.START_REACT_RENDERER.clearNavigation(); }
+    catch (e) { console.error('START React navigation cleanup failed.', e); window.START_REACT_RENDERER = null; $('nav').innerHTML = ''; $('nav2').innerHTML = ''; }
+  } else { $('nav').innerHTML = ''; $('nav2').innerHTML = ''; }
   document.body.classList.add('out');
   var field = function (id, label, type, extra) {
     return '<div class="field" id="f-' + id + '"><input id="' + id + '" type="' + type + '" aria-describedby="' + id + '-error" ' + (extra || '') + '><label for="' + id + '">' + label + '</label><span class="field-error" id="' + id + '-error" aria-live="polite"></span></div>';
@@ -2326,16 +2340,47 @@ document.addEventListener('pointermove', function (e) {
     });
   });
 }, { passive: true });
+function renderRanksReact(d) {
+  var role = S.token && S.data ? roleChip() : '';
+  var list = Array.isArray(d.ranks) ? d.ranks : [];
+  window.START_REACT_RENDERER.renderRanks({
+    items: list.map(function (s) {
+      var name = String(s.name || '');
+      return { name: name, rank: Number(s.rank) || 0, rate: Number(s.rate) || 0,
+        answered: Number(s.answered) || 0, members: Number(s.members) || 0,
+        streak: Number(s.streak) || 0, stars: Number(s.stars) || 0,
+        me: !!s.me, small: !!s.small, badgeHtml: schoolBadge(name, 28),
+        podiumBadgeHtml: schoolBadge(name, Number(s.rank) === 1 ? 64 : 52) };
+    }),
+    minimumMembers: Number(d.ranksMin) || 3, hiddenCount: Number(d.ranksHidden) || 0,
+    canCheckIn: !!(d.member && d.member.checkin && d.member.checkin.open && !d.member.done),
+    roleChipHtml: role, flameIconHtml: ico('flame', 18), starIconHtml: ico('star', 25)
+  }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
-  var b = v.map(function (x) {
-    return '<button class="tab" title="' + esc(x.label) + '" data-t="' + x.id + '"' + (x.id === S.tab ? ' aria-current="page"' : '') + '><span class="ic">' + ico(x.ic, 26) + '</span><span>' + esc(x.label) + '</span>' + (x.dot ? '<span class="dot"></span>' : '') + '</button>'; });
-  $('nav').innerHTML = b.join('');
   // Use the same destinations in the phone dock, ordered for each role.
   var pref = barPref(d);
   var bar = v.filter(function (x) { return pref.indexOf(x.id) !== -1; }).sort(function (a, c) { return pref.indexOf(a.id) - pref.indexOf(c.id); }).slice(0, 5);
-  var bb = bar.map(function (x) { return b[v.indexOf(x)]; });
-  $('nav2').innerHTML = bb.join('');
+  var reactNav = !!(window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderNavigation);
+  if (reactNav) {
+    try {
+      window.START_REACT_RENDERER.renderNavigation(v.map(function (x) {
+        return { id: x.id, label: x.label, iconHtml: ico(x.ic, 26), dot: !!x.dot };
+      }), S.tab, bar.map(function (x) { return x.id; }), function (id) {
+        S.tab = id; keep('start_tab', id);
+        if (id === 'admin' && ADMIN_OVERVIEW_DIRTY) load(true); else draw();
+        window.scrollTo(0, 0);
+      });
+    } catch (e) { console.error('START React navigation failed; using the HTML view.', e); window.START_REACT_RENDERER = null; reactNav = false; }
+  }
+  if (!reactNav) {
+    var b = v.map(function (x) {
+      return '<button class="tab" title="' + esc(x.label) + '" data-t="' + x.id + '"' + (x.id === S.tab ? ' aria-current="page"' : '') + '><span class="ic">' + ico(x.ic, 26) + '</span><span>' + esc(x.label) + '</span>' + (x.dot ? '<span class="dot"></span>' : '') + '</button>'; });
+    $('nav').innerHTML = b.join('');
+    $('nav2').innerHTML = bar.map(function (x) { return b[v.indexOf(x)]; }).join('');
+  }
   STAMP = '';
   snapshot();
   var V = { admin: adminView, scholars: rrScholarsView, schools: rrSchoolsView, outreach: rrOutreachView, settings: rrSettingsView, diagnostics: rrDiagnosticsView, lead: leadView, events: eventsView, journey: journeyView, ranks: ranksView, me: meView };
@@ -2346,7 +2391,12 @@ function draw() {
     adminPage === 'outreach' ? Array.isArray(d.admin.outreach) :
     adminPage === 'diagnostics' ? Array.isArray(d.admin.diagnostics) :
     adminPage === 'events' ? Array.isArray(d.admin.eventRecords) : Array.isArray(d.admin.settings));
-  if (ready) app((V[S.tab] || memberView)(d));
+  if (ready) {
+    if (S.tab === 'ranks' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderRanks) {
+      try { renderRanksReact(d); }
+      catch (e) { console.error('START React ranks failed; using the HTML view.', e); app(ranksView(d)); }
+    } else app((V[S.tab] || memberView)(d));
+  }
   else {
     app('<div class="card loading" role="status">' + (ADMIN_PAGE_ERROR ?
       esc(ADMIN_PAGE_ERROR.message) + ' <button class="linkish" id="admin-page-retry">Try again</button>' : 'Loading ' + esc(adminPage) + '…') + '</div>');
@@ -2454,7 +2504,7 @@ function draw() {
       $('joinmsg').textContent = (r && r.msg) || 'Done'; if (r && r.ok) refreshAdminPage('scholars', r.msg); else b.disabled = false;
     }).catch(function () { b.disabled = false; $('joinmsg').textContent = 'Could not reach START. Try again.'; });
   }; });
-  [].forEach.call(document.querySelectorAll('.tab'), function (b) {
+  if (!reactNav) [].forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.onclick = function () { S.tab = b.getAttribute('data-t'); keep('start_tab', S.tab);
       if (S.tab === 'admin' && ADMIN_OVERVIEW_DIRTY) load(true); else draw(); window.scrollTo(0, 0); };
   });
@@ -2710,6 +2760,10 @@ function noteCard(d) {
 function todayKeyOf(days) { var t = (days || []).filter(function (x) { return x.today; })[0]; return t ? t.key : ''; }
 function showRewards() {
   if (S.viewAs) { banner(testing() ? 'Test mode: reward requests are not sent, so no XP is reserved.' : 'Preview only: rewards cannot be requested here.'); return; }
+  if (window.START_REACT_RENDERER && window.START_REACT_RENDERER.openRewards) {
+    try { window.START_REACT_RENDERER.openRewards(S.token, banner); return; }
+    catch (e) { console.error('START React rewards failed; using the HTML view.', e); }
+  }
   var box = document.createElement('div'); box.className = 'overlay';
   box.innerHTML = '<div class="sure" style="max-width:520px;max-height:85vh;overflow:auto;text-align:left"><h2>Redeem XP</h2><div id="reward-content" role="status">Loading rewards…</div><div class="actions"><button class="pillbtn light sm" id="rok">Close</button></div></div>';
   document.body.appendChild(box);

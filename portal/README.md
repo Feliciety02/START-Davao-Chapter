@@ -1,10 +1,20 @@
-# React portal candidate
+# START portal React migration
 
-This is a reversible React + TypeScript + Vite build for the Apps Script portal. The generated `apps-script/Web_App_React.html` is served only when the web-app URL includes `?ui=react`; the normal URL continues to serve `Web_App.html`.
+The candidate is built with React, TypeScript, and Vite and embedded in `apps-script/Web_App_React.html` for Google Apps Script HTML Service. `doGet?ui=react` serves it; the normal URL continues to serve the existing `Web_App.html`. No production deployment is part of this branch.
 
-The React root currently renders the existing portal markup so sign-in, roles, events, games, and administrative actions keep their established event wiring and `google.script.run` calls. The screen templates and most page state are still in `Web_App.html`. Moving those into typed React components is the next migration phase; this candidate is a compatibility bridge, not a completed component rewrite.
+## Migration status
 
-## Build and check
+| Area | Candidate implementation |
+| --- | --- |
+| Google Apps Script requests | A typed, allowlisted browser adapter in `src/api.ts` covers all 28 RPCs used by the portal. Existing UI calls pass through it in the React candidate. The legacy page keeps its original request path. |
+| Desktop and phone navigation | React components own the destination buttons, labels, active state, and clicks. Existing role rules still decide which destinations are available. |
+| Ranks | A React screen renders the podium, school standings, low membership guidance, and check-in action from the real backend payload. |
+| Rewards | A React dialog loads the catalog and requests rewards through the typed adapter. It handles loading, errors, confirmation, and the updated XP balance. The backend still reserves and approves XP. |
+| Other screens | Sign-in, registration, Home, Journey games, Calendar, Me, Campus Lead, and RR screens still use the established HTML templates and event wiring. React remounts that markup on every `app()` call to preserve the old DOM replacement behavior. |
+
+The remaining screens and state must be converted to typed React components before calling this a complete migration. Keep the `?ui=react` gate until that work and live integration testing are finished. The generated candidate currently includes both React and the legacy implementation, so its HTML payload is larger during migration.
+
+## Build and local checks
 
 From the repository root:
 
@@ -12,8 +22,13 @@ From the repository root:
 npm ci --prefix portal
 npm --prefix portal run check
 node --test apps-script/tests/*.test.cjs
+npm --prefix portal run browser:smoke
 ```
 
-The build embeds the React bundle in `Web_App_React.html`. The build test checks that the candidate contains the current legacy source. Run the build after changing `Web_App.html` or `portal/src/`.
+The browser smoke test uses installed Microsoft Edge on Windows. Set `START_EDGE_PATH` to another Chromium executable if needed. It exercises email validation, sign-in, React navigation, Me, sign-out, Ranks, a reward request, and viewport overflow with a simulated Apps Script bridge. It does not write to Google Sheets. `npm run check` embeds the Vite IIFE into the candidate HTML; `react_build.test.cjs` fails if that generated file is stale.
 
-Before making React the default, compare the normal URL and `?ui=react` on a real phone and desktop, including registration, sign-in, check-in, Journey games, rewards, Lead and RR actions, offline behavior, keyboard use, and load time on a weak connection. The local tests and static browser preview do not cover live Google Sheets behavior or response time.
+## Live release and rollback
+
+The live Apps Script project has changes beyond the repository's recorded deployed base. Obtain the current Script ID and authorized project access, pull the project, review and merge that drift, and stage the complete source using `scripts/sync-apps-script.ps1`. Follow `apps-script/RELEASE.md` for versioned deployment. Do not push or alter Sheets data without the owner's explicit approval.
+
+After an approved deployment, compare the normal URL and `?ui=react` on real phones and desktops for every role. Test registration and email delivery, sign-in and session expiry, check-ins, Journey games, rewards, Lead and RR writes, calendars, offline app behavior, keyboard use, and weak connections. The local browser mock proves only the tested UI paths. Roll back the candidate immediately by removing `?ui=react` from the URL; the default portal remains available. If the published Apps Script version itself causes a problem, redeploy the previous version using the existing deployment ID.

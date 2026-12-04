@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build && node build-apps-script.mjs",
-    "check": "tsc --noEmit && npm run build"
+    "check": "tsc --noEmit && npm run build",
+    "browser:smoke": "node tests/browser-smoke.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -15,6 +16,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.65.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
   }
