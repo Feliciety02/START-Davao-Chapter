@@ -2491,6 +2491,32 @@ function renderSchoolsReact(d) {
   }, function (message) { refreshAdminPage('schools', message); }, startCheckin);
   ready(); if (role) roleChipWire();
 }
+function renderOverviewReact(d) {
+  var a = d.admin, t = a.totals || {}, role = S.token && S.data ? roleChip() : '', g = greet();
+  window.START_REACT_RENDERER.renderOverview({
+    token:S.token, first:String(d.me.first || ''), greeting:g[1], greetingIconHtml:ico(g[0], 15), roleChipHtml:role,
+    lastDayCheckIn:!!(d.member && d.member.last && dueNow(d) && !S.viewAs),
+    totals:{ leadsDone:Number(t.leadsDone) || 0, leads:Number(t.leads) || 0, answered:Number(t.answered) || 0,
+      members:Number(t.members) || 0, help:Number(t.help) || 0 },
+    quiet:(a.quiet || []).map(function(q) { return { name:String(q.name || ''), weeks:Number(q.weeks) || 0,
+      lead:String(q.lead || ''), msg:String(q.msg || '') }; }),
+    check:a.check ? { when:String(a.check.when || ''), rows:a.check.rows || [] } : undefined,
+    report:a.report ? { label:String(a.report.label || ''), url:String(a.report.url || '') } : undefined,
+    attnDone:a.attnDone || [],
+    help:(a.help || []).map(function(h) { return { name:String(h.name || ''), school:String(h.school || ''),
+      when:String(h.when || ''), what:String(emo(h.what)[1] || '') }; }),
+    leadBoard:(a.leadBoard || []).map(function(x) { return { school:String(x.school || ''), lead:String(x.lead || ''),
+      badgeHtml:schoolBadge(x.school, 24), checkedIn:!!x.checkedIn, reminderSent:!!x.reminderSent,
+      contacted:Number(x.contacted) || 0, help:Number(x.help) || 0, joinChecks:Number(x.joinChecks) || 0,
+      attendance:Number(x.attendance) || 0, note:!!x.note }; }),
+    rewardPending:(a.rewardPending || []).map(function(r) { return { id:String(r.id || ''), name:String(r.name || ''),
+      cost:Number(r.cost) || 0, email:String(r.email || ''), school:String(r.school || ''), when:String(r.when || '') }; }),
+    weekly:(a.weekly || []).map(function(w) { return { label:String(w.label || ''), rate:Number(w.rate) || 0,
+      answered:Number(w.answered) || 0, members:Number(w.members) || 0, now:!!w.now, estimated:!!w.estimated }; }),
+    tracker:String(a.tracker || ''), icons:{ school:ico('school', 24), user:ico('user', 24), hand:ico('hand', 24) }
+  }, function() { load(true); }, function(message, tone) { banner(message, tone); }, startCheckin);
+  ready(); if (role) roleChipWire();
+}
 function draw() {
   var d = S.data, v = views(d);
   // Use the same destinations in the phone dock, ordered for each role.
@@ -2549,6 +2575,9 @@ function draw() {
     } else if (S.tab === 'schools' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderSchools) {
       try { renderSchoolsReact(d); }
       catch (e) { console.error('START React schools failed; using the HTML view.', e); app(rrSchoolsView(d)); }
+    } else if (S.tab === 'admin' && window.START_REACT_RENDERER && window.START_REACT_RENDERER.renderOverview) {
+      try { renderOverviewReact(d); }
+      catch (e) { console.error('START React overview failed; using the HTML view.', e); app(adminView(d)); }
     } else app((V[S.tab] || memberView)(d));
   }
   else {

@@ -31,13 +31,27 @@ try {
       const data = {
         ok: true,
         me: { email: 'rr@example.com', first: 'Rosa', name: 'Rosa Ramos' },
-        admin: { totals: { leadsDone: 0, leads: 0, answered: 0, members: 0, help: 0 }, weekly: [], help: [], rewardPending: [],
+        admin: { totals: { leadsDone: 1, leads: 2, answered: 3, members: 4, help: 1 },
+          weekly: [{ label: 'Nov 23', rate: 50, answered: 2, members: 4 }, { label: 'Nov 30', rate: 75, answered: 3, members: 4, now: true }],
+          help: [{ name: 'Mina', school: 'School A', when: 'Today', what: '🙂 Good' }],
+          quiet: [{ name: 'School A', weeks: 2, lead: 'Campus Lead', msg: 'Please check in.' }],
+          check: { when: 'Today', rows: [['❌', 'Missing tracker tab', 'Create the tab.']] },
+          report: { label: 'November', url: 'https://example.org/report' }, attnDone: [],
+          leadBoard: [{ school: 'School A', lead: 'Campus Lead', checkedIn: true, reminderSent: false,
+            contacted: 1, help: 1, joinChecks: 0, attendance: 2, note: true }],
+          rewardPending: [{ id: 'reward-request-1', name: 'Notebook', cost: 10, email: 'mina@example.com', school: 'School A', when: 'Today' }],
           scholarChoices: { schools: ['School A'] } },
         lead: [], ranks: [], cals: [], calendarEvents: [], region: 'XI', version: 'browser-test'
       };
       window.__calls = [];
       const today = new Date().toISOString().slice(0, 10);
-      const response = (name, args) => ({
+      const response = (name, args) => {
+        if (name === 'webAdminAction') {
+          if (args[1] === 'attention-done') data.admin.attnDone.push(args[2].key);
+          if (args[1] === 'reward-decide') data.admin.rewardPending = data.admin.rewardPending.filter(item => item.id !== args[2].id);
+          return { ok: true, msg: 'Saved.' };
+        }
+        return ({
         webStart: { ok: true, mode: 'password' },
         webPasswordSignIn: { ok: true, token: 'smoke-token' },
         webLoad: data,
@@ -57,7 +71,8 @@ try {
         webLogos: { ok: true, logos: {}, v: 'test' },
         webSignOut: { ok: true },
         webSignOutAll: { ok: true }
-      })[name] || { ok: true };
+        })[name] || { ok: true };
+      };
       const runner = (success, failure) => new Proxy({}, {
         get(_target, name) {
           if (name === 'withSuccessHandler') return handler => runner(handler, failure);
@@ -85,6 +100,24 @@ try {
     const overviewTab = viewport.width < 600 ? '#nav2 [data-t="admin"]' : '#nav [data-t="admin"]';
     await page.locator(overviewTab).waitFor();
     assert.equal(await page.locator(overviewTab).getAttribute('aria-current'), 'page');
+    await page.locator('#app .wkchart').waitFor();
+    assert.match(await page.locator('#app .reward-requests').innerText(), /Notebook/);
+    await page.locator('#attn .todo li').first().locator('label.tdone').click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'attention-done' && call.args[2].key === 'quiet|School A|2'));
+    await page.locator('#attn').getByText('School A has been quiet').waitFor({ state: 'detached' });
+    await page.locator('#app .reward-requests').getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('dialog', { name: 'Approved reward request?' }).getByRole('button', { name: 'Approved' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'reward-decide'
+      && call.args[2].id === 'reward-request-1' && call.args[2].decision === 'Approved'));
+    await page.locator('#app').getByText('No requests waiting.').waitFor();
+    await page.locator('#app').getByRole('button', { name: 'Remind who has not answered' }).click();
+    await page.getByRole('dialog', { name: 'Send the reminder now?' }).getByRole('button', { name: 'Send now' }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'remind'));
+    await page.locator('#app').getByRole('button', { name: 'Reset', exact: true }).click();
+    assert.match(await page.locator('#app .qamsg').innerText(), /Type their email first/);
+    await page.locator('#app').getByRole('textbox', { name: 'Password reset email' }).fill('mina@example.com');
+    await page.locator('#app').getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.waitForFunction(() => window.__calls.some(call => call.name === 'webAdminAction' && call.args[1] === 'resetpw' && call.args[2] === 'mina@example.com'));
     const eventsTab = viewport.width < 600 ? '#nav2 [data-t="events"]' : '#nav [data-t="events"]';
     await page.locator(eventsTab).click();
     await page.locator('#app .startcal').waitFor();
