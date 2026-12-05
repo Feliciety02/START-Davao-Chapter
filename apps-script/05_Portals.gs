@@ -1356,7 +1356,8 @@ function webViewList(token) {
     const s = webSession_(token);
     if (!s) return { ok: false, signedOut: true };
     const ss = webSheet_();
-    if (!webRoles_(ss, s.e).admin) return { ok: false, msg: 'Only the Regional Representative can do this.' };
+    const rr = webRoles_(ss, s.e);
+    if (!rr.admin || rr.suspended) return { ok: false, msg: 'Only an active Regional Representative can do this.' };
     const people = {};
     Object.entries(scholarByEmail_(ss)).forEach(([e, p]) => { if (p.status === 'Active' && p.primary === e) people[e] = { name: displayName_(p.name), school: p.school, email: e }; });
     return { ok: true, schools: joinSchoolList_(ss).map(x => { const s = schoolRows_(ss).find(y => y.name === x.name); return { name: x.name, lead: s && s.focal ? displayName_(s.focal) : '' }; }),
@@ -1369,12 +1370,13 @@ function webViewAs(token, role, key) {
     const s = webSession_(token);
     if (!s) return { ok: false, signedOut: true };
     const ss = webSheet_();
-    if (!webRoles_(ss, s.e).admin) return { ok: false, msg: 'Only the Regional Representative can do this.' };
+    const rr = webRoles_(ss, s.e);
+    if (!rr.admin || rr.suspended) return { ok: false, msg: 'Only an active Regional Representative can do this.' };
     let who = null, label = '';
     // The RR uses every role as herself: her own Gmail and name, no other account and nobody else's record.
     // Member: her own Scholars record if she has one, else a member record in her name. Campus Lead: of her own school,
     // else the first school with a Campus Lead. Practice only: nothing she does as Lead or member is saved.
-    const rr = webRoles_(ss, s.e), rrName = rr.name || 'Regional Representative';
+    const rrName = rr.name || 'Regional Representative';
     const rows = schoolRows_(ss), mine = scholarByEmail_(ss)[emailOf_(s.e)];
     const sc = (mine && rows.find(x => x.name === mine.school)) || rows.find(x => x.focal) || rows[0];
     if (!sc) return { ok: false, msg: 'Add a school in the Schools tab first.' };
@@ -2039,7 +2041,8 @@ function webDailyTest(token, op, sent) {
     const s = webSession_(token);
     if (!s) return { ok: false, signedOut: true };
     const ss = webSheet_();
-    if (!webRoles_(ss, s.e).admin) return { ok: false, msg: 'Only the Regional Representative can test.' };
+    const rr = webRoles_(ss, s.e);
+    if (!rr.admin || rr.suspended) return { ok: false, msg: 'Only an active Regional Representative can test.' };
     sent = sent || {};
     const as = sent.as === '__test__' ? emailOf_(s.e) : emailOf_(sent.as), p = as ? scholarByEmail_(ss)[as] : null;
     if (sent.as !== '__test__' && (!p || p.status !== 'Active')) return { ok: false, msg: 'Choose an active member to test with.' };
@@ -3101,6 +3104,7 @@ function webPostcards(token, asEmail) {
     if (!s) return { ok: false, signedOut: true };
     const ss = webSheet_();
     let who = webRoles_(ss, s.e);
+    if (who.suspended) return { ok: false, msg: 'This account is suspended.' };
     if (asEmail && who.admin) { who = webRoles_(ss, asEmail); s.e = who.email; }        // RR "View as" a member
     if (!who.member || !placesOn_()) return { ok: true, cards: [] };
     const got = {}; webGame_(ss, webMyAnswers_(ss, s.e), null).cards.forEach(i => { got[i] = true; });
@@ -3115,6 +3119,7 @@ function webPostcardImage(token, index, asEmail) {
     const session = webSession_(token);
     if (!session) return { ok: false, signedOut: true };
     const ss = webSheet_(), actor = webRoles_(ss, session.e);
+    if (actor.suspended) return { ok: false, msg: 'This account is suspended.' };
     const who = asEmail && actor.admin ? webRoles_(ss, asEmail) : actor;
     const i = Number(index);
     if (!who.member || !placesOn_() || !Number.isInteger(i) || i < 0 || i >= PLACE_PICS.length)
