@@ -16,7 +16,9 @@ $testFiles = @(Get-ChildItem -LiteralPath $tests -Filter '*.test.cjs' -File | Fo
 if ($LASTEXITCODE -ne 0) { throw 'Local tests failed. Nothing was synced.' }
 
 if (-not $env:START_SCRIPT_ID) { throw 'Set START_SCRIPT_ID to the bound Apps Script project ID before syncing.' }
-if (-not (Get-Command clasp -ErrorAction SilentlyContinue)) { throw 'Install and sign in to Google clasp before syncing.' }
+$claspCommand = Get-Command clasp.cmd -ErrorAction SilentlyContinue
+if (-not $claspCommand) { $claspCommand = Get-Command clasp -ErrorAction SilentlyContinue }
+if (-not $claspCommand) { throw 'Install and sign in to Google clasp before syncing.' }
 
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('start-apps-script-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
@@ -24,7 +26,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 
 Push-Location $stage
 try {
-  & clasp pull
+  & $claspCommand.Source pull
   if ($LASTEXITCODE -ne 0) { throw 'clasp pull failed. The live project was not changed.' }
   foreach ($required in @('07_Look.gs', 'appsscript.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $stage $required))) {
@@ -67,7 +69,7 @@ try {
     if (-not $ReviewedLiveHash -or $ReviewedLiveHash -notmatch '^[0-9a-f]{64}$') {
       throw 'Pass the reviewed live source SHA256 with -ReviewedLiveHash before pushing. Nothing was synced.'
     }
-    & clasp push
+    & $claspCommand.Source push
     if ($LASTEXITCODE -ne 0) { throw "clasp push failed. Review the staged files in $stage" }
     Write-Host 'Source synced. Update the existing web-app deployment to a new version in Apps Script.'
   } else {
