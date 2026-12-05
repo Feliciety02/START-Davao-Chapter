@@ -1697,7 +1697,7 @@ function webMiniFor_(email, week, program) {
     icons.forEach((ic, i) => { cards.push({ kind: 'icon', icon: ic, pair: i }); cards.push({ kind: 'icon', icon: ic, pair: i }); });
     const order = shuffle(cards.map((c, i) => i), 13);                // card ids say nothing about the pairs
     return { id, kind, cards: order.map(i => cards[i]), pairs: MEMORY.pairs, xp: MEMORY.pairs * MEMORY.xpPair + MEMORY.tidyBonus,
-             secs: MEMORY.secs, preview: MEMORY.previewSecs, topic: sets ? String(program) : 'Science and technology' };
+             secs: MEMORY.secs, preview: MEMORY.previewSecs, topic: sets ? String(program) : 'Davao Region' };
   }
   if (kind === 'scramble') {
     const w = bank.words[b[3] % bank.words.length], word = w[0];

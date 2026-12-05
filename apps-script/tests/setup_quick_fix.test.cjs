@@ -38,6 +38,7 @@ assert.equal(headerWrites, 1);
 const props = new Map([['DB_TIDY', '2'], ['REGION_APPLIED', 'XI|Davao'], ['FRESH_LIST_DONE', '1'], ['SCHEDULE_SYNC', 'current']]);
 const calls = [];
 let message = '';
+const logged = [];
 let missingFormula = false;
 let failSchoolRepair = false;
 let owner = false;
@@ -69,7 +70,7 @@ const context = vm.createContext({
   getSettings_: () => ({ autoWeekly: true }), applySchedule_: () => calls.push('schedule'),
   ScriptApp: { getProjectTriggers: () => handlers.map(name => ({ getHandlerFunction: () => name })) },
   protect_: () => calls.push('protect'), notify_: value => { message = value; },
-  Logger: { log() {} }
+  Logger: { log(value) { logged.push(value); } }
 });
 vm.runInContext(source.slice(start, end), context);
 
@@ -86,7 +87,8 @@ assert.equal(calls.filter(name => name === 'buildSchools').length, 1);
 failSchoolRepair = true;
 context.quickFix_();
 assert.match(message, /Some checks failed:[\s\S]*School formulas/);
-assert.match(message, /formula failure/);
+assert.doesNotMatch(message, /formula failure/, 'the setup notice keeps internal errors out of the UI');
+assert.ok(logged.some(value => /School formulas: formula failure/.test(value)), 'the failure remains in Apps Script logs');
 
 failSchoolRepair = false;
 missingFormula = false;

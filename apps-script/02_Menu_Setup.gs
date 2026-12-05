@@ -438,11 +438,7 @@ function quickFix_() {
   const step = (label, fn) => {
     if (outOfTime_(45 * 1000)) { later.push(label); return; }                 // Google's 6-minute limit: the rest next click
     try { if (fn() !== false) done.push(label); }
-    catch (e) {
-      const detail = String(e && e.message || e).slice(0, 240);
-      errors.push(label + ': ' + detail);
-      Logger.log(label + ': ' + (e && e.stack || detail));
-    }
+    catch (e) { errors.push(label); Logger.log(label + ': ' + e.message); }
   };
   migrateTabs_(ss);
   if (DB_MODE && tidyToDatabase_(ss) === 'later') return;
@@ -490,7 +486,7 @@ function quickFix_() {
     return;
   }
   if (errors.length) {
-    notify_('Some checks failed:\n\n' + errors.join('\n\n') + '\n\nCheck Apps Script Executions for details, then try again.');
+    notify_('Some checks failed: ' + errors.join(', ') + '. Open Apps Script Executions for details, then try again.');
     return;
   }
   notify_('Tracker check complete.' + (done.length ? '\n\nChecked: ' + done.join(', ') + '.' : ''));
