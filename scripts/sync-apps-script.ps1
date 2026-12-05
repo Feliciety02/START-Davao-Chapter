@@ -1,4 +1,4 @@
-param([switch]$Push)
+param([switch]$Push, [string]$ReviewedLiveHash)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -31,11 +31,21 @@ try {
       throw "The live project has no $required. The live project was not changed."
     }
   }
+  $liveFiles = @(Get-ChildItem -LiteralPath $stage -File | Where-Object { $_.Extension -in @('.gs', '.html', '.json') } | Sort-Object Name)
+  $liveManifest = ($liveFiles | ForEach-Object { "$($_.Name)`t$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" }) -join "`n"
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try {
+    $liveHash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($liveManifest))).Replace('-', '').ToLowerInvariant()
+  } finally { $sha.Dispose() }
+  Write-Host "Pulled live source SHA256: $liveHash"
+  if ($ReviewedLiveHash -and $ReviewedLiveHash -cne $liveHash) {
+    throw 'The live project changed since it was reviewed. Nothing was synced.'
+  }
   $files = @(Get-ChildItem -LiteralPath $source -File | Where-Object { $_.Extension -in @('.gs', '.html') -and $_.Name -ne '07_Look.gs' })
   if ($files.Count -lt 10) { throw 'The local Apps Script source is incomplete. The live project was not changed.' }
   $trimChars = [char[]]@([char]13, [char]10)
   $drift = @()
-  foreach ($file in $files) {
+  foreach ($file in @($files) + @(Get-Item -LiteralPath (Join-Path $source '07_Look.gs'))) {
     $remotePath = Join-Path $stage $file.Name
     if (-not (Test-Path -LiteralPath $remotePath)) { continue }
     $baselineLines = & git -C $repo show "${baseCommit}:apps-script/$($file.Name)" 2>$null
@@ -54,7 +64,9 @@ try {
   Write-Host "Staged $($files.Count) local files in $stage"
   Write-Host 'Preserved the live 07_Look.gs, appsscript.json, and any other live files.'
   if ($Push) {
-    if ($drift.Count) { throw 'Remote changes need to be merged into this checkout before pushing. Nothing was synced.' }
+    if (-not $ReviewedLiveHash -or $ReviewedLiveHash -notmatch '^[0-9a-f]{64}$') {
+      throw 'Pass the reviewed live source SHA256 with -ReviewedLiveHash before pushing. Nothing was synced.'
+    }
     & clasp push
     if ($LASTEXITCODE -ne 0) { throw "clasp push failed. Review the staged files in $stage" }
     Write-Host 'Source synced. Update the existing web-app deployment to a new version in Apps Script.'
