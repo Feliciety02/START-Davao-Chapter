@@ -28,12 +28,12 @@ Push-Location $stage
 try {
   & $claspCommand.Source pull
   if ($LASTEXITCODE -ne 0) { throw 'clasp pull failed. The live project was not changed.' }
-  foreach ($required in @('07_Look.gs', 'appsscript.json')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $stage $required))) {
-      throw "The live project has no $required. The live project was not changed."
-    }
+  if (-not (Test-Path -LiteralPath (Join-Path $stage 'appsscript.json')) -or
+      (-not (Test-Path -LiteralPath (Join-Path $stage '07_Look.js')) -and
+       -not (Test-Path -LiteralPath (Join-Path $stage '07_Look.gs')))) {
+    throw 'The live project is missing appsscript.json or 07_Look. The live project was not changed.'
   }
-  $liveFiles = @(Get-ChildItem -LiteralPath $stage -File | Where-Object { $_.Extension -in @('.gs', '.html', '.json') } | Sort-Object Name)
+  $liveFiles = @(Get-ChildItem -LiteralPath $stage -File | Where-Object { $_.Extension -in @('.js', '.gs', '.html', '.json') } | Sort-Object Name)
   $liveManifest = ($liveFiles | ForEach-Object { "$($_.Name)`t$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" }) -join "`n"
   $sha = [Security.Cryptography.SHA256]::Create()
   try {
@@ -45,13 +45,24 @@ try {
   }
   $files = @(Get-ChildItem -LiteralPath $source -File | Where-Object { $_.Extension -in @('.gs', '.html') -and $_.Name -ne '07_Look.gs' })
   if ($files.Count -lt 10) { throw 'The local Apps Script source is incomplete. The live project was not changed.' }
+  function StageName($file) {
+    if ($file.Extension -ne '.gs') { return $file.Name }
+    $stem = if ($file.BaseName -eq '09_Data_Flow') { '09_Dataflow' } else { $file.BaseName }
+    $present = @(@("$stem.js", "$stem.gs") | Where-Object { Test-Path -LiteralPath (Join-Path $stage $_) })
+    if ($present.Count -gt 1) { throw "Both .js and .gs exist for $stem in the live project. Nothing was synced." }
+    if ($present.Count) { return $present[0] }
+    return "$stem.js"
+  }
   $trimChars = [char[]]@([char]13, [char]10)
+  $baselineNames = @(& git -C $repo ls-tree --name-only "${baseCommit}:apps-script")
+  if ($LASTEXITCODE -ne 0) { throw 'Could not read DEPLOYED_BASE. Nothing was synced.' }
   $drift = @()
   foreach ($file in @($files) + @(Get-Item -LiteralPath (Join-Path $source '07_Look.gs'))) {
-    $remotePath = Join-Path $stage $file.Name
-    if (-not (Test-Path -LiteralPath $remotePath)) { continue }
-    $baselineLines = & git -C $repo show "${baseCommit}:apps-script/$($file.Name)" 2>$null
-    if ($LASTEXITCODE -ne 0) { continue }
+    if ($baselineNames -notcontains $file.Name) { continue }
+    $baselineLines = & git -C $repo show "${baseCommit}:apps-script/$($file.Name)"
+    if ($LASTEXITCODE -ne 0) { throw "Could not compare $($file.Name) with DEPLOYED_BASE. Nothing was synced." }
+    $remotePath = Join-Path $stage (StageName $file)
+    if (-not (Test-Path -LiteralPath $remotePath)) { $drift += $file.Name + ' (missing live)'; continue }
     $baseline = (($baselineLines -join "`n") -replace "`r`n", "`n").TrimEnd($trimChars)
     $remote = ((Get-Content -LiteralPath $remotePath -Raw -Encoding UTF8) -replace "`r`n", "`n").TrimEnd($trimChars)
     if ($baseline -cne $remote) { $drift += $file.Name }
@@ -62,9 +73,17 @@ try {
     Get-ChildItem -LiteralPath $stage -Force | Copy-Item -Destination $backup -Recurse -Force
     Write-Warning "Live files differ from deployed base ${baseCommit}: $($drift -join ', '). The pulled originals are in $backup"
   }
-  foreach ($file in $files) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $stage $file.Name) -Force }
+  $stagedNames = @{}
+  foreach ($file in $files) {
+    $target = StageName $file
+    if ($target -notmatch '\.(js|gs|html)$' -or $stagedNames.ContainsKey($target)) {
+      throw "Invalid or duplicate staging name for $($file.Name): $target. Nothing was synced."
+    }
+    $stagedNames[$target] = $true
+    Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $stage $target) -Force
+  }
   Write-Host "Staged $($files.Count) local files in $stage"
-  Write-Host 'Preserved the live 07_Look.gs, appsscript.json, and any other live files.'
+  Write-Host 'Preserved the live 07_Look script, appsscript.json, and any other live files.'
   if ($Push) {
     if (-not $ReviewedLiveHash -or $ReviewedLiveHash -notmatch '^[0-9a-f]{64}$') {
       throw 'Pass the reviewed live source SHA256 with -ReviewedLiveHash before pushing. Nothing was synced.'
