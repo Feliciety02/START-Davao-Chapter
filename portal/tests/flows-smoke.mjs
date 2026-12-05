@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { readFile, writeFile, unlink, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ import { chromium } from 'playwright-core';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const edge = process.env.START_EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const files = [];
+const captureDir = process.env.START_CAPTURE_DIR;
+if (captureDir) await mkdir(captureDir, { recursive: true });
 for (const name of ['Web_App_React.html', 'Web_App.html']) {
   const source = resolve(here, `../../apps-script/${name}`);
   const target = join(tmpdir(), `start-flow-${randomUUID()}.html`);
@@ -56,6 +58,7 @@ try {
       }, { mode });
       await page.goto(pathToFileURL(files[fileIndex]).href);
       await page.locator('#lesson').waitFor();
+      if (captureDir && mode === 'online' && !fileIndex) await page.screenshot({ path: join(captureDir, 'react-checkin-mobile.png') });
       if (!fileIndex) {
         await page.waitForFunction(() => document.activeElement?.id === 'ckx');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Check-in fits the phone viewport');
@@ -67,9 +70,19 @@ try {
       }
       if (!fileIndex) assert.equal(await page.locator('#lesson[role="dialog"]').count(), 1, 'React owns check-in dialog');
       assert.equal(await page.locator('#ckgo').isDisabled(), true, 'Required question is initially unanswered');
+      if (!fileIndex) {
+        await page.locator('#moodr').focus();
+        await page.keyboard.press('Tab');
+        assert.equal(await page.locator('#ckgo').isDisabled(), true, 'Moving past the untouched mood slider does not choose a default');
+        await page.locator('#moodr').focus();
+        await page.keyboard.press('Home');
+        assert.equal(await page.locator('#moodc').getAttribute('data-p'), '0', 'Mood slider accepts keyboard input');
+        assert.equal(await page.locator('#ckgo').isEnabled(), true);
+      }
       await page.locator('#ckq .choice[data-j="1"]').count() ? await page.locator('#ckq .choice[data-j="1"]').click()
         : await page.locator('#ckq .choice').nth(1).click();
       await page.locator('#ckgo').click();
+      if (!fileIndex) assert.equal(await page.locator('#ckq .ticket .tdate b').first().innerText(), '4');
       await page.locator('#ckq .choice').first().click();
       await page.locator('#ckq .choice').last().click();
       await page.locator('#ckq .choice').nth(1).click();
@@ -130,7 +143,7 @@ try {
         remainingMs: scenario === 'timeout' ? 50 : 50000, catchup: scenario === 'catchup',
         clue: 'A pet', letters: ['C', 'A', 'T'], length: 3 }
         : kind === 'memory' ? { id: 'game-1', kind, xp: 10, secs: 80, remainingMs: 82000, preview: 1, pairs: 2,
-          cards: [{ cid: 0, icon: 'star' }, { cid: 1, icon: 'circle' }, { cid: 2, icon: 'star' }, { cid: 3, icon: 'circle' }] }
+          cards: [{ cid: 0, icon: 'braces' }, { cid: 1, icon: 'cloud' }, { cid: 2, icon: 'braces' }, { cid: 3, icon: 'cloud' }] }
           : { id: 'game-1', kind, xp: 10, secs: 25, remainingMs: 25000, each: 3, perfect: 1,
             rounds: [{ title: 'Which answer?', choices: ['A', 'B', 'C'] }, null, null] };
       let finishes = 0;
@@ -181,6 +194,7 @@ try {
     else await page.locator('#app .dailycard').getByRole('button', { name: 'Play' }).click();
     await page.locator('#lesson[aria-label="Daily brain break"]').waitFor();
     await page.locator('#ckx:not([disabled])').waitFor();
+    if (captureDir && ['scramble', 'memory'].includes(scenario)) await page.screenshot({ path: join(captureDir, `react-${scenario}-mobile.png`) });
     await page.waitForFunction(() => document.activeElement?.id === 'ckx');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Daily game fits the phone viewport');
     if (scenario === 'skip') {

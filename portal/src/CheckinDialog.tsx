@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from './api';
 import { useModalFocus } from './useModalFocus';
+import { MoodCard } from './MoodCard';
 
 export interface CheckinQuestion {
   k: string;
@@ -113,13 +114,20 @@ export function CheckinDialog({ options, onClose, onSuccess, onOffline, onSigned
         <p>Thank you. See you next week.</p>{result.game?.xp != null && options.previousXp != null && <span className="xpgain">+{Math.max(0, result.game.xp - options.previousXp)} XP</span>}</>}</div></div></>
         : <><div id="ckh"><div className="kicker">{options.spec.late ? 'Late check-in · ' : ''}{index + 1} of {count}{options.spec.due ? ` · Due ${options.spec.due}` : ''}</div>
           <h2>{title}</h2><div className="coach"><span dangerouslySetInnerHTML={{ __html: options.logoHtml }} /><div className="say">{reaction || kicker}</div></div></div>
-          <div className="lq" id="ckq">{question?.type === 'one' || question?.type === 'many' ? <div className={question.k === 'events' ? 'tickets' : question.k === 'help' ? 'signals' : question.k === 'learning' ? 'meters' : 'choices'}>
+          <div className="lq" id="ckq">{question?.k === 'vibe' && question.type === 'one' ? <MoodCard question={question}
+            value={typeof selection === 'string' ? selection : ''} onChoose={choose} />
+            : question?.type === 'one' || question?.type === 'many' ? <div className={question.k === 'events' ? 'tickets' : question.k === 'help' ? 'signals' : question.k === 'learning' ? 'meters' : 'choices'}>
             {(question.choices || []).map((choice, choiceIndex) => {
               const selected = question.type === 'one' ? selection === choice : Array.isArray(selection) && selection.includes(choice);
               const css = question.k === 'events' ? choice === question.none ? 'choice tnone' : 'choice ticket'
                 : question.k === 'help' ? `choice signal s${choiceIndex}` : question.k === 'learning' ? 'choice meter' : 'choice';
+              const separator = choice.lastIndexOf(' · ');
+              const eventTitle = separator < 0 ? choice : choice.slice(0, separator);
+              const eventDate = separator < 0 ? '' : choice.slice(separator + 3);
+              const dateParts = eventDate.match(/^(\w{3}),\s*(\w{3})\s+(\d+)/);
               return <button key={choice} className={css} type="button" aria-pressed={selected} onClick={() => choose(choice)}>
-                {question.k === 'events' && choice !== question.none ? <><span className="tdate">◈</span><span className="tname">{choice}</span><span className="stamp">Attended</span></>
+                {question.k === 'events' && choice !== question.none ? <><span className="tdate">{dateParts ? <><small>{dateParts[1]}</small><b>{dateParts[3]}</b><small>{dateParts[2]}</small></> : '✦'}</span>
+                  <span className="tname">{eventTitle}</span><span className="stamp">Attended</span></>
                   : question.k === 'help' ? <><span className="sic">{['✓', '✋', '!'][choiceIndex] || '!'}</span><b>{['All good', 'A little help', 'Urgent'][choiceIndex] || plain(choice)}</b><small>{['No help needed this week', 'Someone will reach out', "We'll reach out today"][choiceIndex] || ''}</small></>
                   : question.k === 'learning' ? <><span className="mbar"><i style={{ width: `${[100, 50, 8][choiceIndex] || 0}%` }} /></span><span>{plain(choice)}</span></>
                   : <><span>{plain(choice)}</span>{question.type === 'many' && <span className="box2">✓</span>}</>}
