@@ -27,7 +27,7 @@ The candidate is built with React, TypeScript, and Vite and embedded in `apps-sc
 | Modal accessibility | The check-in, daily game, and points dialogs place keyboard focus inside the dialog, keep Tab navigation there, and support Escape. They prevent closing while a check-in submission or game request is in flight. |
 | Compatibility shell | The candidate still uses the existing Apps Script HTML shell for boot, session and snapshot handling, role routing, and fallback rendering. The default page remains independent. |
 
-The current user-facing screens and workflows have React implementations, but the candidate still depends on the legacy bootstrap and includes redundant legacy renderers. That code must be separated and retired after the candidate has passed live integration testing. Keep the `?ui=react` gate until that work is finished. The build minifies the compatibility script and CSS without changing the default portal source; the generated candidate is about 709 KiB and still includes both React and legacy JavaScript.
+The current user-facing screens and workflows have React implementations, but the candidate still depends on the legacy bootstrap and includes redundant legacy renderers. That code must be separated and retired after the candidate has passed live integration testing. Keep the `?ui=react` gate until that work is finished. The build minifies the compatibility script and CSS without changing the default portal source; the generated candidate is about 713 KiB and still includes both React and legacy JavaScript.
 
 ## Build and local checks
 
@@ -44,6 +44,6 @@ The browser smoke test uses installed Microsoft Edge on Windows. Set `START_EDGE
 
 ## Live release and rollback
 
-The live Apps Script project has changes beyond the repository's recorded deployed base. Obtain the current Script ID and authorized project access, pull the project, review and merge that drift, and stage the complete source using `scripts/sync-apps-script.ps1`. Follow `apps-script/RELEASE.md` for versioned deployment. Do not push or alter Sheets data without the owner's explicit approval.
+The live Apps Script project has changes beyond the repository's recorded deployed base. Pull its current source using the Script ID and authorized project access, review and merge that drift, and stage the complete source using `scripts/sync-apps-script.ps1`. Follow `apps-script/RELEASE.md` for versioned deployment. Do not push or alter Sheets data without the owner's explicit approval.
 
 After an approved deployment, compare the normal URL and `?ui=react` on real phones and desktops for every role. Test registration and email delivery, sign-in and session expiry, check-ins, Journey games, rewards, Lead and RR writes, calendars, offline app behavior, keyboard use, and weak connections. The local browser mock proves only the tested UI paths. Roll back the candidate immediately by removing `?ui=react` from the URL; the default portal remains available. If the published Apps Script version itself causes a problem, redeploy the previous version using the existing deployment ID.
