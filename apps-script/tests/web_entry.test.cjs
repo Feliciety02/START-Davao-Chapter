@@ -41,7 +41,7 @@ context.docProps_ = () => ({ getProperty: () => '' });
 assert.throws(() => context.requireLook_(), /07_Look\.gs is empty or incomplete/);
 assert.ok(context.doGet({ parameter: { ui: 'react' } }));
 assert.match(servedHtml, /START React build [a-f0-9]{64}/);
-assert.match(servedHtml, /var START_BOOT = \{/);
+assert.match(servedHtml, /var START_BOOT\s*=\s*\{/);
 assert.doesNotMatch(servedHtml, /__START_BOOT__/);
 context.webSheet_ = () => ({});
 context.getSettings_ = () => ({ region: '</script><script>alert(1)</script>' });

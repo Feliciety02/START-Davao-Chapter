@@ -27,7 +27,7 @@ The candidate is built with React, TypeScript, and Vite and embedded in `apps-sc
 | Modal accessibility | The check-in, daily game, and points dialogs place keyboard focus inside the dialog, keep Tab navigation there, and support Escape. They prevent closing while a check-in submission or game request is in flight. |
 | Compatibility shell | The candidate still uses the existing Apps Script HTML shell for boot, session and snapshot handling, role routing, and fallback rendering. The default page remains independent. |
 
-The current user-facing screens and workflows have React implementations, but the candidate still depends on the legacy bootstrap and includes redundant legacy renderers. That code must be separated and retired after the candidate has passed live integration testing. Keep the `?ui=react` gate until that work is finished. The generated candidate includes both React and legacy JavaScript, so its HTML payload is larger during migration.
+The current user-facing screens and workflows have React implementations, but the candidate still depends on the legacy bootstrap and includes redundant legacy renderers. That code must be separated and retired after the candidate has passed live integration testing. Keep the `?ui=react` gate until that work is finished. The build minifies the compatibility script without changing the default portal source; the generated candidate is about 736 KiB and still includes both React and legacy JavaScript.
 
 ## Build and local checks
 
